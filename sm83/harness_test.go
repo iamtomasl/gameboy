@@ -357,3 +357,71 @@ func TestStep_LD_r_HL(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_LD_HL_r(t *testing.T) {
+	tests := []struct {
+		name    string
+		opcode  uint8
+		setSrc  func(r *Registers, v uint8)
+		wantVal uint8
+	}{
+		{"LD (HL),B", 0x70, func(r *Registers, v uint8) { r.B = v }, 0x7A},
+		{"LD (HL),C", 0x71, func(r *Registers, v uint8) { r.C = v }, 0x7A},
+		{"LD (HL),D", 0x72, func(r *Registers, v uint8) { r.D = v }, 0x7A},
+		{"LD (HL),E", 0x73, func(r *Registers, v uint8) { r.E = v }, 0x7A},
+		{"LD (HL),A", 0x77, func(r *Registers, v uint8) { r.A = v }, 0x7A},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetHL(0x1000)
+			mem.WriteByte(0x0000, tt.opcode)
+			tt.setSrc(&cpu.Reg, 0x7A)
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if got := mem.ReadByte(0x1000); got != tt.wantVal {
+				t.Fatalf("mem[0x1000] = 0x%02X, want 0x%02X", got, tt.wantVal)
+			}
+			if cpu.Reg.PC != 1 {
+				t.Fatalf("PC after %s = %d, want 1", tt.name, cpu.Reg.PC)
+			}
+		})
+	}
+
+	// H and L are tested separately since they're also part of the address
+	// itself — setting HL to 0x1000 and then writing H or L into memory
+	// means the value written is derived from the same address, not an
+	// independent value like the other registers above.
+	t.Run("LD (HL),H", func(t *testing.T) {
+		var mem flatMemory
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x1000)
+		mem.WriteByte(0x0000, 0x74)
+
+		cpu.Step()
+
+		if got := mem.ReadByte(0x1000); got != 0x10 {
+			t.Fatalf("mem[0x1000] = 0x%02X, want 0x10", got)
+		}
+	})
+
+	t.Run("LD (HL),L", func(t *testing.T) {
+		var mem flatMemory
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x1000)
+		mem.WriteByte(0x0000, 0x75)
+
+		cpu.Step()
+
+		if got := mem.ReadByte(0x1000); got != 0x00 {
+			t.Fatalf("mem[0x1000] = 0x%02X, want 0x00", got)
+		}
+	})
+}

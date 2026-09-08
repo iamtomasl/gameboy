@@ -116,6 +116,20 @@ func (c *CPU) Step() int {
 		return c.ld8FromMem(&c.Reg.L, c.Reg.HL())
 	case 0x6F: // LD L,A
 		return c.ld8(&c.Reg.L, c.Reg.A)
+	case 0x70: // LD (HL),B
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.B)
+	case 0x71: // LD (HL),C
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.C)
+	case 0x72: // LD (HL),D
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.D)
+	case 0x73: // LD (HL),E
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.E)
+	case 0x74: // LD (HL),H
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.H)
+	case 0x75: // LD (HL),L
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.L)
+	case 0x77: // LD (HL),A
+		return c.ld8ToMem(c.Reg.HL(), c.Reg.A)
 	case 0x78: // LD A,B
 		return c.ld8(&c.Reg.A, c.Reg.B)
 	case 0x79: // LD A,C
@@ -149,5 +163,12 @@ func (c *CPU) ld8(dst *uint8, src uint8) int {
 // access.
 func (c *CPU) ld8FromMem(dst *uint8, addr uint16) int {
 	*dst = c.Bus.ReadByte(addr)
+	return 8
+}
+
+// ld8ToMem writes src to the bus at addr and returns the cycle cost - 8,
+// same reasoning as ld8FromMem but in the write direction.
+func (c *CPU) ld8ToMem(addr uint16, src uint8) int {
+	c.Bus.WriteByte(addr, src)
 	return 8
 }
