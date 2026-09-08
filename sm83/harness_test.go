@@ -166,3 +166,41 @@ func TestStep_LD_D_r(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_LD_E_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+	}{
+		{"LD E,B", 0x58, func(r *Registers, v uint8) { r.B = v }},
+		{"LD E,C", 0x59, func(r *Registers, v uint8) { r.C = v }},
+		{"LD E,D", 0x5A, func(r *Registers, v uint8) { r.D = v }},
+		{"LD E,E", 0x5B, func(r *Registers, v uint8) { r.E = v }},
+		{"LD E,H", 0x5C, func(r *Registers, v uint8) { r.H = v }},
+		{"LD E,L", 0x5D, func(r *Registers, v uint8) { r.L = v }},
+		{"LD E,A", 0x5F, func(r *Registers, v uint8) { r.A = v }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			tt.setSrc(&cpu.Reg, 0x7A)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.E != 0x7A {
+				t.Fatalf("B = 0x%02X, want 0x7A", cpu.Reg.B)
+			}
+			if cpu.Reg.PC != 1 {
+				t.Fatalf("PC after LD B,C = %d, want 1", cpu.Reg.PC)
+			}
+		})
+	}
+}
