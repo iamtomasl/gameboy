@@ -20,10 +20,28 @@ func (c *CPU) Step() int {
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x40: // LD B,B
+		return c.ld8(&c.Reg.B, c.Reg.B)
 	case 0x41: // LD B,C
-		c.Reg.B = c.Reg.C
-		return 4
+		return c.ld8(&c.Reg.B, c.Reg.C)
+	case 0x42: // LD B,D
+		return c.ld8(&c.Reg.B, c.Reg.D)
+	case 0x43: // LD B,E
+		return c.ld8(&c.Reg.B, c.Reg.E)
+	case 0x44: // LD B,H
+		return c.ld8(&c.Reg.B, c.Reg.H)
+	case 0x45: // LD B,L
+		return c.ld8(&c.Reg.B, c.Reg.L)
+	case 0x47: // LD B,A
+		return c.ld8(&c.Reg.B, c.Reg.A)
 	default:
 		panic("sm83: unimplemented opcode")
 	}
+}
+
+// ld8 copies src into *dst and returns the cycle cost of a register-to-
+// register load (always 4 - no bus access beyond the opcode fetch itself).
+func (c *CPU) ld8(dst *uint8, src uint8) int {
+	*dst = src
+	return 4
 }
