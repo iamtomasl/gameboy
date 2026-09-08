@@ -32,6 +32,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.B, c.Reg.H)
 	case 0x45: // LD B,L
 		return c.ld8(&c.Reg.B, c.Reg.L)
+	case 0x46: // LD B,(HL)
+		return c.ld8FromMem(&c.Reg.B, c.Reg.HL())
 	case 0x47: // LD B,A
 		return c.ld8(&c.Reg.B, c.Reg.A)
 	case 0x48: // LD C,B
@@ -46,6 +48,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.C, c.Reg.H)
 	case 0x4D: // LD C,L
 		return c.ld8(&c.Reg.C, c.Reg.L)
+	case 0x4E: // LD C,(HL)
+		return c.ld8FromMem(&c.Reg.C, c.Reg.HL())
 	case 0x4F: // LD C,A
 		return c.ld8(&c.Reg.C, c.Reg.A)
 	case 0x50: // LD D,B
@@ -60,6 +64,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.D, c.Reg.H)
 	case 0x55: // LD D,L
 		return c.ld8(&c.Reg.D, c.Reg.L)
+	case 0x56: // LD D,(HL)
+		return c.ld8FromMem(&c.Reg.D, c.Reg.HL())
 	case 0x57: // LD D,A
 		return c.ld8(&c.Reg.D, c.Reg.A)
 	case 0x58: // LD E,B
@@ -74,6 +80,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.E, c.Reg.H)
 	case 0x5D: // LD E,L
 		return c.ld8(&c.Reg.E, c.Reg.L)
+	case 0x5E: // LD E,(HL)
+		return c.ld8FromMem(&c.Reg.E, c.Reg.HL())
 	case 0x5F: // LD E,A
 		return c.ld8(&c.Reg.E, c.Reg.A)
 	case 0x60: // LD H,B
@@ -88,6 +96,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.H, c.Reg.H)
 	case 0x65: // LD H,L
 		return c.ld8(&c.Reg.H, c.Reg.L)
+	case 0x66: // LD H,(HL)
+		return c.ld8FromMem(&c.Reg.H, c.Reg.HL())
 	case 0x67: // LD H,A
 		return c.ld8(&c.Reg.H, c.Reg.A)
 	case 0x68: // LD L,B
@@ -102,6 +112,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.L, c.Reg.H)
 	case 0x6D: // LD L,L
 		return c.ld8(&c.Reg.L, c.Reg.L)
+	case 0x6E: // LD L,(HL)
+		return c.ld8FromMem(&c.Reg.L, c.Reg.HL())
 	case 0x6F: // LD L,A
 		return c.ld8(&c.Reg.L, c.Reg.A)
 	case 0x78: // LD A,B
@@ -116,6 +128,8 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.A, c.Reg.H)
 	case 0x7D: // LD A,L
 		return c.ld8(&c.Reg.A, c.Reg.L)
+	case 0x7E: // LD A,(HL)
+		return c.ld8FromMem(&c.Reg.A, c.Reg.HL())
 	case 0x7F: // LD A,A
 		return c.ld8(&c.Reg.A, c.Reg.A)
 	default:
@@ -128,4 +142,12 @@ func (c *CPU) Step() int {
 func (c *CPU) ld8(dst *uint8, src uint8) int {
 	*dst = src
 	return 4
+}
+
+// ld8FromMem reads a byte from the bus at addr into *dst and returns the
+// cycle cost - 8, since it's a register-to-register-like load plus one bus
+// access.
+func (c *CPU) ld8FromMem(dst *uint8, addr uint16) int {
+	*dst = c.Bus.ReadByte(addr)
+	return 8
 }
