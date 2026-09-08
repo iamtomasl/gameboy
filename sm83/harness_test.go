@@ -33,3 +33,22 @@ func TestStep_NOP(t *testing.T) {
 		t.Fatalf("PC after NOP = %d, want 1", cpu.Reg.PC)
 	}
 }
+
+func TestStep_LD_B_d8(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0x06) // LD B,d8
+	mem.WriteByte(0x0001, 0x42) // immediate value
+
+	cpu := NewCPU(&mem)
+	cycles := cpu.Step()
+
+	if cycles != 8 {
+		t.Fatalf("Step() returned %d cycles, want 8", cycles)
+	}
+	if cpu.Reg.B != 0x42 {
+		t.Fatalf("B = 0x%02X, want 0x42", cpu.Reg.B)
+	}
+	if cpu.Reg.PC != 2 {
+		t.Fatalf("PC after LD B,d8 = %d, want 2", cpu.Reg.PC)
+	}
+}
