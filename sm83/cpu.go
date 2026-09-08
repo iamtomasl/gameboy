@@ -90,6 +90,20 @@ func (c *CPU) Step() int {
 		return c.ld8(&c.Reg.H, c.Reg.L)
 	case 0x67: // LD H,A
 		return c.ld8(&c.Reg.H, c.Reg.A)
+	case 0x68: // LD L,B
+		return c.ld8(&c.Reg.L, c.Reg.B)
+	case 0x69: // LD L,C
+		return c.ld8(&c.Reg.L, c.Reg.C)
+	case 0x6A: // LD L,D
+		return c.ld8(&c.Reg.L, c.Reg.D)
+	case 0x6B: // LD L,E
+		return c.ld8(&c.Reg.L, c.Reg.E)
+	case 0x6C: // LD L,H
+		return c.ld8(&c.Reg.L, c.Reg.H)
+	case 0x6D: // LD L,L
+		return c.ld8(&c.Reg.L, c.Reg.L)
+	case 0x6F: // LD L,A
+		return c.ld8(&c.Reg.L, c.Reg.A)
 	default:
 		panic("sm83: unimplemented opcode")
 	}
