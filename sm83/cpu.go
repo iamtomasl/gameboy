@@ -20,6 +20,9 @@ func (c *CPU) Step() int {
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x41: // LD B,C
+		c.Reg.B = c.Reg.C
+		return 4
 	default:
 		panic("sm83: unimplemented opcode")
 	}
