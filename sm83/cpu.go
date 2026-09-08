@@ -1,8 +1,9 @@
 package sm83
 
 type CPU struct {
-	Reg Registers
-	Bus Bus
+	Reg    Registers
+	Bus    Bus
+	Halted bool
 }
 
 func NewCPU(bus Bus) *CPU {
@@ -10,6 +11,12 @@ func NewCPU(bus Bus) *CPU {
 }
 
 func (c *CPU) Step() int {
+	if c.Halted {
+		// TODO(interrupts): a pending interrupt should wake the CPU here.
+		// Until interrupts exist, a halted CPU just idles forever.
+		return 4
+	}
+
 	opcode := c.Bus.ReadByte(c.Reg.PC)
 	c.Reg.PC++
 
@@ -128,6 +135,9 @@ func (c *CPU) Step() int {
 		return c.ld8ToMem(c.Reg.HL(), c.Reg.H)
 	case 0x75: // LD (HL),L
 		return c.ld8ToMem(c.Reg.HL(), c.Reg.L)
+	case 0x76: // HALT
+		c.Halted = true
+		return 4
 	case 0x77: // LD (HL),A
 		return c.ld8ToMem(c.Reg.HL(), c.Reg.A)
 	case 0x78: // LD A,B

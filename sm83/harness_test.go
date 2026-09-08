@@ -1,6 +1,8 @@
 package sm83
 
-import "testing"
+import (
+	"testing"
+)
 
 // flatMemory is a trivial Bus implementation: a full 64KB address space
 // backed by a single byte array. Used to exercise the CPU in isolation
@@ -424,4 +426,33 @@ func TestStep_LD_HL_r(t *testing.T) {
 			t.Fatalf("mem[0x1000] = 0x%02X, want 0x00", got)
 		}
 	})
+}
+
+func TestStep_HALT(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0x76) // HALT
+	mem.WriteByte(0x0001, 0x00) // NOP - should never actually be fetched below
+
+	cpu := NewCPU(&mem)
+
+	cycles := cpu.Step()
+	if cycles != 4 {
+		t.Fatalf("Step() returned %d cycles, want 4", cycles)
+	}
+	if !cpu.Halted {
+		t.Fatalf("expected Halted to be true after HALT")
+	}
+	if cpu.Reg.PC != 1 {
+		t.Fatalf("PC after HALT = %d, want 1", cpu.Reg.PC)
+	}
+
+	// Stepping again while halted should idle, not advance PC or fetch
+	// the NOP sitting at 0x0001.
+	cycles = cpu.Step()
+	if cycles != 4 {
+		t.Fatalf("Step() while halted returned %d cycles, want 4", cycles)
+	}
+	if cpu.Reg.PC != 1 {
+		t.Fatalf("PC after idling while halted = %d, want unchanged at 1", cpu.Reg.PC)
+	}
 }
