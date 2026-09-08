@@ -18,19 +18,18 @@ func TestFlatMemory_ReadWrite(t *testing.T) {
 	}
 }
 
-func TestStep_FetchesAndAdvancesPC(t *testing.T) {
+func TestStep_NOP(t *testing.T) {
 	var mem flatMemory
+	mem.WriteByte(0x0000, 0x00)
+
 	cpu := NewCPU(&mem)
+	cycles := cpu.Step()
 
-	defer func() {
-		r := recover()
-		if r == nil {
-			t.Fatalf("expected Step() to panic on unimplemented opcode 0x00")
-		}
-		if cpu.Reg.PC != 1 {
-			t.Fatalf("PC after fetch = %d, want 1", cpu.Reg.PC)
-		}
-	}()
+	if cycles != 4 {
+		t.Fatalf("Step() returned %d cycles, want 4", cycles)
+	}
 
-	cpu.Step()
+	if cpu.Reg.PC != 1 {
+		t.Fatalf("PC after NOP = %d, want 1", cpu.Reg.PC)
+	}
 }

@@ -14,6 +14,8 @@ func (c *CPU) Step() int {
 	c.Reg.PC++
 
 	switch opcode {
+	case 0x00: // NOP
+		return 4
 	default:
 		panic("sm83: unimplemented opcode")
 	}
