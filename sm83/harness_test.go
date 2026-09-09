@@ -456,3 +456,39 @@ func TestStep_HALT(t *testing.T) {
 		t.Fatalf("PC after idling while halted = %d, want unchanged at 1", cpu.Reg.PC)
 	}
 }
+
+func TestStep_LD_r_d8(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		getDst func(r *Registers) uint8
+	}{
+		{"LD C,d8", 0x0E, func(r *Registers) uint8 { return r.C }},
+		{"LD D,d8", 0x16, func(r *Registers) uint8 { return r.D }},
+		{"LD E,d8", 0x1E, func(r *Registers) uint8 { return r.E }},
+		{"LD H,d8", 0x26, func(r *Registers) uint8 { return r.H }},
+		{"LD L,d8", 0x2E, func(r *Registers) uint8 { return r.L }},
+		{"LD A,d8", 0x3E, func(r *Registers) uint8 { return r.A }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+			mem.WriteByte(0x0001, 0x42)
+
+			cpu := NewCPU(&mem)
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if got := tt.getDst(&cpu.Reg); got != 0x42 {
+				t.Fatalf("dst register = 0x%02X, want 0x42", got)
+			}
+			if cpu.Reg.PC != 2 {
+				t.Fatalf("PC after %s = %d, want 2", tt.name, cpu.Reg.PC)
+			}
+		})
+	}
+}
