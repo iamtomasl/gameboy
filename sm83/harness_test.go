@@ -581,3 +581,71 @@ func TestStep_LD_BCDE_A(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_LD_HLIncDec_A(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		wantHL uint16
+	}{
+		{"LD (HL+),A", 0x22, 0x1001},
+		{"LD (HL-),A", 0x32, 0x0FFF},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetHL(0x1000)
+			cpu.Reg.A = 0x7A
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if got := mem.ReadByte(0x1000); got != 0x7A {
+				t.Fatalf("mem[0x1000] = 0x%02X, want 0x7A", got)
+			}
+			if cpu.Reg.HL() != tt.wantHL {
+				t.Fatalf("HL after %s = 0x%04X, want 0x%04X", tt.name, cpu.Reg.HL(), tt.wantHL)
+			}
+		})
+	}
+}
+
+func TestStep_LD_A_HLIncDec(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		wantHL uint16
+	}{
+		{"LD A,(HL+)", 0x2A, 0x1001},
+		{"LD A,(HL-)", 0x3A, 0x0FFF},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+			mem.WriteByte(0x1000, 0x7A)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetHL(0x1000)
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if cpu.Reg.A != 0x7A {
+				t.Fatalf("A = 0x%02X, want 0x7A", cpu.Reg.A)
+			}
+			if cpu.Reg.HL() != tt.wantHL {
+				t.Fatalf("HL after %s = 0x%04X, want 0x%04X", tt.name, cpu.Reg.HL(), tt.wantHL)
+			}
+		})
+	}
+}
