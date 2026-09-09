@@ -513,3 +513,71 @@ func TestStep_LD_HL_d8(t *testing.T) {
 		t.Fatalf("PC after LD (HL),d8 = %d, want 2", cpu.Reg.PC)
 	}
 }
+
+func TestStep_LD_A_BCDE(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setPtr func(r *Registers, addr uint16)
+	}{
+		{"LD A,(BC)", 0x0A, func(r *Registers, addr uint16) { r.SetBC(addr) }},
+		{"LD A,(DE)", 0x1A, func(r *Registers, addr uint16) { r.SetDE(addr) }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+			mem.WriteByte(0x1000, 0x7A)
+
+			cpu := NewCPU(&mem)
+			tt.setPtr(&cpu.Reg, 0x1000)
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if cpu.Reg.A != 0x7A {
+				t.Fatalf("A = 0x%02X, want 0x7A", cpu.Reg.A)
+			}
+			if cpu.Reg.PC != 1 {
+				t.Fatalf("PC after %s = %d, want 1", tt.name, cpu.Reg.PC)
+			}
+		})
+	}
+}
+
+func TestStep_LD_BCDE_A(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setPtr func(r *Registers, addr uint16)
+	}{
+		{"LD (BC),A", 0x02, func(r *Registers, addr uint16) { r.SetBC(addr) }},
+		{"LD (DE),A", 0x12, func(r *Registers, addr uint16) { r.SetDE(addr) }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			tt.setPtr(&cpu.Reg, 0x1000)
+			cpu.Reg.A = 0x7A
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if got := mem.ReadByte(0x1000); got != 0x7A {
+				t.Fatalf("mem[0x1000] = 0x%02X, want 0x7A", got)
+			}
+			if cpu.Reg.PC != 1 {
+				t.Fatalf("PC after %s = %d, want 1", tt.name, cpu.Reg.PC)
+			}
+		})
+	}
+}

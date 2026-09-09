@@ -23,18 +23,26 @@ func (c *CPU) Step() int {
 	switch opcode {
 	case 0x00: // NOP
 		return 4
+	case 0x02: // LD (BC),A
+		return c.ld8ToMem(c.Reg.BC(), c.Reg.A)
 	case 0x06: // LD B,d8
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x0A: // LD A,(BC)
+		return c.ld8FromMem(&c.Reg.A, c.Reg.BC())
 	case 0x0E: // LD C,d8
 		c.Reg.C = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x12: // LD (DE),A
+		return c.ld8ToMem(c.Reg.DE(), c.Reg.A)
 	case 0x16: // LD D,d8
 		c.Reg.D = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x1A: // LD A,(DE)
+		return c.ld8FromMem(&c.Reg.A, c.Reg.DE())
 	case 0x1E: // LD E,d8
 		c.Reg.E = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
