@@ -492,3 +492,24 @@ func TestStep_LD_r_d8(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_LD_HL_d8(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0x36) // LD (HL),d8
+	mem.WriteByte(0x0001, 0x99) // immediate value
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.SetHL(0x1000)
+
+	cycles := cpu.Step()
+
+	if cycles != 12 {
+		t.Fatalf("Step() returned %d cycles, want 12", cycles)
+	}
+	if got := mem.ReadByte(0x1000); got != 0x99 {
+		t.Fatalf("mem[0x1000] = 0x%02X, want 0x99", got)
+	}
+	if cpu.Reg.PC != 2 {
+		t.Fatalf("PC after LD (HL),d8 = %d, want 2", cpu.Reg.PC)
+	}
+}

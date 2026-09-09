@@ -47,6 +47,11 @@ func (c *CPU) Step() int {
 		c.Reg.L = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x36: // LD (HL),d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.Bus.WriteByte(c.Reg.HL(), val)
+		return 12
 	case 0x3E: // LD A,d8
 		c.Reg.A = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
