@@ -209,6 +209,36 @@ func (c *CPU) Step() int {
 		return c.ld8FromMem(&c.Reg.A, c.Reg.HL())
 	case 0x7F: // LD A,A
 		return c.ld8(&c.Reg.A, c.Reg.A)
+	case 0xE0: // LDH (a8),A
+		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Bus.WriteByte(0xFF00+offset, c.Reg.A)
+		return 12
+	case 0xE2: // LD (C),A
+		c.Bus.WriteByte(0xFF00+uint16(c.Reg.C), c.Reg.A)
+		return 8
+	case 0xEA: // LD (a16),A
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Bus.WriteByte(hi<<8|lo, c.Reg.A)
+		return 16
+	case 0xF0: // LDH A,(a8)
+		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.A = c.Bus.ReadByte(0xFF00 + offset)
+		return 12
+	case 0xF2: // LD A,(C)
+		c.Reg.A = c.Bus.ReadByte(0xFF00 + uint16(c.Reg.C))
+		return 8
+	case 0xFA: // LD A,(a16)
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.A = c.Bus.ReadByte(hi<<8 | lo)
+		return 16
 	default:
 		panic("sm83: unimplemented opcode")
 	}

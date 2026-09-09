@@ -649,3 +649,127 @@ func TestStep_LD_A_HLIncDec(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_LD_a16_A(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xEA) // LD (a16),A
+	mem.WriteByte(0x0001, 0x00) // low byte of address
+	mem.WriteByte(0x0002, 0x90) // high byte -> address 0x9000
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.A = 0x7A
+
+	cycles := cpu.Step()
+
+	if cycles != 16 {
+		t.Fatalf("Step() returned %d cycles, want 16", cycles)
+	}
+	if got := mem.ReadByte(0x9000); got != 0x7A {
+		t.Fatalf("mem[0x9000] = 0x%02X, want 0x7A", got)
+	}
+	if cpu.Reg.PC != 3 {
+		t.Fatalf("PC after LD (a16),A = %d, want 3", cpu.Reg.PC)
+	}
+}
+
+func TestStep_LD_A_a16(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xFA) // LD A,(a16)
+	mem.WriteByte(0x0001, 0x00)
+	mem.WriteByte(0x0002, 0x90) // address 0x9000
+	mem.WriteByte(0x9000, 0x7A)
+
+	cpu := NewCPU(&mem)
+	cycles := cpu.Step()
+
+	if cycles != 16 {
+		t.Fatalf("Step() returned %d cycles, want 16", cycles)
+	}
+	if cpu.Reg.A != 0x7A {
+		t.Fatalf("A = 0x%02X, want 0x7A", cpu.Reg.A)
+	}
+	if cpu.Reg.PC != 3 {
+		t.Fatalf("PC after LD A,(a16) = %d, want 3", cpu.Reg.PC)
+	}
+}
+
+func TestStep_LDH(t *testing.T) {
+	t.Run("LDH (a8),A", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xE0)
+		mem.WriteByte(0x0001, 0x80) // offset -> 0xFF80
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x7A
+
+		cycles := cpu.Step()
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		if got := mem.ReadByte(0xFF80); got != 0x7A {
+			t.Fatalf("mem[0xFF80] = 0x%02X, want 0x7A", got)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after LDH (a8),A = %d, want 2", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("LDH A,(a8)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xF0)
+		mem.WriteByte(0x0001, 0x80)
+		mem.WriteByte(0xFF80, 0x7A)
+
+		cpu := NewCPU(&mem)
+		cycles := cpu.Step()
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		if cpu.Reg.A != 0x7A {
+			t.Fatalf("A = 0x%02X, want 0x7A", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after LDH A,(a8) = %d, want 2", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("LD (C),A", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xE2)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x7A
+		cpu.Reg.C = 0x80 // -> 0xFF80
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if got := mem.ReadByte(0xFF80); got != 0x7A {
+			t.Fatalf("mem[0xFF80] = 0x%02X, want 0x7A", got)
+		}
+		if cpu.Reg.PC != 1 {
+			t.Fatalf("PC after LD (C),A = %d, want 1", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("LD A,(C)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xF2)
+		mem.WriteByte(0xFF80, 0x7A)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.C = 0x80
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x7A {
+			t.Fatalf("A = 0x%02X, want 0x7A", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 1 {
+			t.Fatalf("PC after LD A,(C) = %d, want 1", cpu.Reg.PC)
+		}
+	})
+}
