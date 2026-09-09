@@ -23,18 +23,41 @@ func (c *CPU) Step() int {
 	switch opcode {
 	case 0x00: // NOP
 		return 4
+	case 0x01: // LD BC,d16
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.SetBC(hi<<8 | lo)
+		return 12
 	case 0x02: // LD (BC),A
 		return c.ld8ToMem(c.Reg.BC(), c.Reg.A)
 	case 0x06: // LD B,d8
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x08: // LD (a16), SP
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		addr := hi<<8 | lo
+		c.Bus.WriteByte(addr, uint8(c.Reg.SP))
+		c.Bus.WriteByte(addr+1, uint8(c.Reg.SP>>8))
+		return 20
 	case 0x0A: // LD A,(BC)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.BC())
 	case 0x0E: // LD C,d8
 		c.Reg.C = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x11: // LD DE,d16
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.SetDE(hi<<8 | lo)
+		return 12
 	case 0x12: // LD (DE),A
 		return c.ld8ToMem(c.Reg.DE(), c.Reg.A)
 	case 0x16: // LD D,d8
@@ -47,6 +70,13 @@ func (c *CPU) Step() int {
 		c.Reg.E = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x21: // LD HL,d16
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.SetHL(hi<<8 | lo)
+		return 12
 	case 0x22: // LD (HL+),A
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() + 1)
@@ -63,6 +93,13 @@ func (c *CPU) Step() int {
 		c.Reg.L = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x31: // LD SP,d16
+		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.SP = hi<<8 | lo
+		return 12
 	case 0x32: // LD (HL-),A
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() - 1)
@@ -239,6 +276,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Reg.A = c.Bus.ReadByte(hi<<8 | lo)
 		return 16
+	case 0xF9: // LD SP,HL
+		c.Reg.SP = c.Reg.HL()
+		return 8
 	default:
 		panic("sm83: unimplemented opcode")
 	}

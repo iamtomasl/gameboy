@@ -773,3 +773,83 @@ func TestStep_LDH(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_LD_rr_d16(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		getVal func(r *Registers) uint16
+	}{
+		{"LD BC,d16", 0x01, func(r *Registers) uint16 { return r.BC() }},
+		{"LD DE,d16", 0x11, func(r *Registers) uint16 { return r.DE() }},
+		{"LD HL,d16", 0x21, func(r *Registers) uint16 { return r.HL() }},
+		{"LD SP,d16", 0x31, func(r *Registers) uint16 { return r.SP }},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+			mem.WriteByte(0x0001, 0x34) // low byte
+			mem.WriteByte(0x0002, 0x12) // high byte -> 0x1234
+
+			cpu := NewCPU(&mem)
+			cycles := cpu.Step()
+
+			if cycles != 12 {
+				t.Fatalf("Step() returned %d cycles, want 12", cycles)
+			}
+			if got := tt.getVal(&cpu.Reg); got != 0x1234 {
+				t.Fatalf("dst = 0x%04X, want 0x1234", got)
+			}
+			if cpu.Reg.PC != 3 {
+				t.Fatalf("PC after %s = %d, want 3", tt.name, cpu.Reg.PC)
+			}
+		})
+	}
+}
+
+func TestStep_LD_SP_HL(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xF9) // LD SP,HL
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.SetHL(0xBEEF)
+
+	cycles := cpu.Step()
+
+	if cycles != 8 {
+		t.Fatalf("Step() returned %d cycles, want 8", cycles)
+	}
+	if cpu.Reg.SP != 0xBEEF {
+		t.Fatalf("SP = 0x%04X, want 0xBEEF", cpu.Reg.SP)
+	}
+	if cpu.Reg.PC != 1 {
+		t.Fatalf("PC after LD SP,HL = %d, want 1", cpu.Reg.PC)
+	}
+}
+
+func TestStep_LD_a16_SP(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0x08) // LD (a16),SP
+	mem.WriteByte(0x0001, 0x00)
+	mem.WriteByte(0x0002, 0x90) // address 0x9000
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.SP = 0xBEEF
+
+	cycles := cpu.Step()
+
+	if cycles != 20 {
+		t.Fatalf("Step() returned %d cycles, want 20", cycles)
+	}
+	if got := mem.ReadByte(0x9000); got != 0xEF {
+		t.Fatalf("mem[0x9000] = 0x%02X, want 0xEF (low byte)", got)
+	}
+	if got := mem.ReadByte(0x9001); got != 0xBE {
+		t.Fatalf("mem[0x9001] = 0x%02X, want 0xBE (high byte)", got)
+	}
+	if cpu.Reg.PC != 3 {
+		t.Fatalf("PC after LD (a16),SP = %d, want 3", cpu.Reg.PC)
+	}
+}
