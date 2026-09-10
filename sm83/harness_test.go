@@ -1612,3 +1612,163 @@ func TestStep_CP_A_HL_d8(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_INC_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		getReg func(r *Registers) uint8
+		start  uint8
+		wantV  uint8
+		wantZ  bool
+		wantH  bool
+	}{
+		{"INC B normal", 0x04, func(r *Registers) uint8 { return r.B }, 0x10, 0x11, false, false},
+		{"INC C half-carry", 0x0C, func(r *Registers) uint8 { return r.C }, 0x0F, 0x10, false, true},
+		{"INC D wraps to zero", 0x14, func(r *Registers) uint8 { return r.D }, 0xFF, 0x00, true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetFlag(FlagC, true) // carry must survive INC untouched
+			switch tt.opcode {
+			case 0x04:
+				cpu.Reg.B = tt.start
+			case 0x0C:
+				cpu.Reg.C = tt.start
+			case 0x14:
+				cpu.Reg.D = tt.start
+			}
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if got := tt.getReg(&cpu.Reg); got != tt.wantV {
+				t.Fatalf("register = 0x%02X, want 0x%02X", got, tt.wantV)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be cleared after INC")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if !cpu.Reg.Flag(FlagC) {
+				t.Fatal("C should be untouched (still true) after INC")
+			}
+		})
+	}
+}
+
+func TestStep_DEC_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		getReg func(r *Registers) uint8
+		start  uint8
+		wantV  uint8
+		wantZ  bool
+		wantH  bool
+	}{
+		{"DEC B normal", 0x05, func(r *Registers) uint8 { return r.B }, 0x10, 0x0F, false, true},
+		{"DEC C to zero", 0x0D, func(r *Registers) uint8 { return r.C }, 0x01, 0x00, true, false},
+		{"DEC D wraps below zero", 0x15, func(r *Registers) uint8 { return r.D }, 0x00, 0xFF, false, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetFlag(FlagC, true) // carry must survive DEC untouched
+			switch tt.opcode {
+			case 0x05:
+				cpu.Reg.B = tt.start
+			case 0x0D:
+				cpu.Reg.C = tt.start
+			case 0x15:
+				cpu.Reg.D = tt.start
+			}
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if got := tt.getReg(&cpu.Reg); got != tt.wantV {
+				t.Fatalf("register = 0x%02X, want 0x%02X", got, tt.wantV)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if !cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be set after DEC")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if !cpu.Reg.Flag(FlagC) {
+				t.Fatal("C should be untouched (still true) after DEC")
+			}
+		})
+	}
+}
+
+func TestStep_INC_DEC_HL(t *testing.T) {
+	t.Run("INC (HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x34)
+		mem.WriteByte(0x1000, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x1000)
+		cpu.Reg.SetFlag(FlagC, true)
+
+		cycles := cpu.Step()
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		if got := mem.ReadByte(0x1000); got != 0x10 {
+			t.Fatalf("mem[0x1000] = 0x%02X, want 0x10", got)
+		}
+		if !cpu.Reg.Flag(FlagH) {
+			t.Fatal("H should be set (0x0F -> 0x10)")
+		}
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be untouched (still true) after INC (HL)")
+		}
+	})
+
+	t.Run("DEC (HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x35)
+		mem.WriteByte(0x1000, 0x01)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x1000)
+		cpu.Reg.SetFlag(FlagC, true)
+
+		cycles := cpu.Step()
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		if got := mem.ReadByte(0x1000); got != 0x00 {
+			t.Fatalf("mem[0x1000] = 0x%02X, want 0x00", got)
+		}
+		if !cpu.Reg.Flag(FlagZ) {
+			t.Fatal("Z should be set (result is zero)")
+		}
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be untouched (still true) after DEC (HL)")
+		}
+	})
+}

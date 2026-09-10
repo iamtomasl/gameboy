@@ -32,6 +32,12 @@ func (c *CPU) Step() int {
 		return 12
 	case 0x02: // LD (BC),A
 		return c.ld8ToMem(c.Reg.BC(), c.Reg.A)
+	case 0x04: // INC B
+		c.Reg.B = c.inc8(c.Reg.B)
+		return 4
+	case 0x05: // DEC B
+		c.Reg.B = c.dec8(c.Reg.B)
+		return 4
 	case 0x06: // LD B,d8
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -47,6 +53,12 @@ func (c *CPU) Step() int {
 		return 20
 	case 0x0A: // LD A,(BC)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.BC())
+	case 0x0C: // INC C
+		c.Reg.C = c.inc8(c.Reg.C)
+		return 4
+	case 0x0D: // DEC C
+		c.Reg.C = c.dec8(c.Reg.C)
+		return 4
 	case 0x0E: // LD C,d8
 		c.Reg.C = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -60,12 +72,24 @@ func (c *CPU) Step() int {
 		return 12
 	case 0x12: // LD (DE),A
 		return c.ld8ToMem(c.Reg.DE(), c.Reg.A)
+	case 0x14: // INC D
+		c.Reg.D = c.inc8(c.Reg.D)
+		return 4
+	case 0x15: // DEC D
+		c.Reg.D = c.dec8(c.Reg.D)
+		return 4
 	case 0x16: // LD D,d8
 		c.Reg.D = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
 	case 0x1A: // LD A,(DE)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.DE())
+	case 0x1C: // INC E
+		c.Reg.E = c.inc8(c.Reg.E)
+		return 4
+	case 0x1D: // DEC E
+		c.Reg.E = c.dec8(c.Reg.E)
+		return 4
 	case 0x1E: // LD E,d8
 		c.Reg.E = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -81,6 +105,12 @@ func (c *CPU) Step() int {
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() + 1)
 		return 8
+	case 0x24: // INC H
+		c.Reg.H = c.inc8(c.Reg.H)
+		return 4
+	case 0x25: // DEC H
+		c.Reg.H = c.dec8(c.Reg.H)
+		return 4
 	case 0x26: // LD H,d8
 		c.Reg.H = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -89,6 +119,12 @@ func (c *CPU) Step() int {
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() + 1)
 		return 8
+	case 0x2C: // INC L
+		c.Reg.L = c.inc8(c.Reg.L)
+		return 4
+	case 0x2D: // DEC L
+		c.Reg.L = c.dec8(c.Reg.L)
+		return 4
 	case 0x2E: // LD L,d8
 		c.Reg.L = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -104,6 +140,14 @@ func (c *CPU) Step() int {
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() - 1)
 		return 8
+	case 0x34: // INC (HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.Bus.WriteByte(c.Reg.HL(), c.inc8(val))
+		return 12
+	case 0x35: // DEC (HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.Bus.WriteByte(c.Reg.HL(), c.dec8(val))
+		return 12
 	case 0x36: // LD (HL),d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -113,6 +157,12 @@ func (c *CPU) Step() int {
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() - 1)
 		return 8
+	case 0x3C: // INC A
+		c.Reg.A = c.inc8(c.Reg.A)
+		return 4
+	case 0x3D: // DEC A
+		c.Reg.A = c.dec8(c.Reg.A)
+		return 4
 	case 0x3E: // LD A,d8
 		c.Reg.A = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -664,4 +714,29 @@ func (c *CPU) cp8(val uint8) {
 	c.Reg.SetFlag(FlagN, true)
 	c.Reg.SetFlag(FlagH, (a&0x0F) < (val&0x0F))
 	c.Reg.SetFlag(FlagC, a < val)
+}
+
+// inc8 returns val+1 and sets Z/N/H accordingly. The carry flag is
+// deliberately left untouched - this is real SM83 behavior, not an
+// oversight, so INC never clobbers carry state from surrounding code.
+func (c *CPU) inc8(val uint8) uint8 {
+	result := val + 1
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, val&0x0F == 0x0F)
+
+	return result
+}
+
+// dec8 returns val-1 and sets Z/N/H accordingly. Like inc8, the carry
+// flag is deliberately left untouched.
+func (c *CPU) dec8(val uint8) uint8 {
+	result := val - 1
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, true)
+	c.Reg.SetFlag(FlagH, val&0x0F == 0x00)
+
+	return result
 }
