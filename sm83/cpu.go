@@ -258,8 +258,17 @@ func (c *CPU) Step() int {
 		return c.add8(c.Reg.H)
 	case 0x85: // ADD A,L
 		return c.add8(c.Reg.L)
+	case 0x86: // ADD A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.add8(val)
+		return 8
 	case 0x87: // ADD A,A
 		return c.add8(c.Reg.A)
+	case 0xC6: // ADD A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.add8(val)
+		return 8
 	case 0xE0: // LDH (a8),A
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
