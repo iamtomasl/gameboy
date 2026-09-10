@@ -1138,3 +1138,43 @@ func TestStep_SUB_r(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_SUB_HL_d8(t *testing.T) {
+	t.Run("SUB (HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x96)
+		mem.WriteByte(0x1000, 0x10)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x30
+		cpu.Reg.SetHL(0x1000)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x20 {
+			t.Fatalf("A = 0x%02X, want 0x20", cpu.Reg.A)
+		}
+	})
+
+	t.Run("SUB d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xD6)
+		mem.WriteByte(0x0001, 0x10)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x30
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x20 {
+			t.Fatalf("A = 0x%02X, want 0x20", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after SUB d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}

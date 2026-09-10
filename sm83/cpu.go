@@ -314,6 +314,10 @@ func (c *CPU) Step() int {
 	case 0x95: // SUB A,L
 		c.sub8(c.Reg.L)
 		return 4
+	case 0x96: // SUB A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.sub8(val)
+		return 8
 	case 0x97: // SUB A,A
 		c.sub8(c.Reg.A)
 		return 4
@@ -326,6 +330,11 @@ func (c *CPU) Step() int {
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.adc8(val)
+		return 8
+	case 0xD6: // SUB A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.sub8(val)
 		return 8
 	case 0xE0: // LDH (a8),A
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
