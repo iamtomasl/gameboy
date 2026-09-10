@@ -247,23 +247,30 @@ func (c *CPU) Step() int {
 	case 0x7F: // LD A,A
 		return c.ld8(&c.Reg.A, c.Reg.A)
 	case 0x80: // ADD A,B
-		return c.add8(c.Reg.B)
+		c.add8(c.Reg.B)
+		return 4
 	case 0x81: // ADD A,C
-		return c.add8(c.Reg.C)
+		c.add8(c.Reg.C)
+		return 4
 	case 0x82: // ADD A,D
-		return c.add8(c.Reg.D)
+		c.add8(c.Reg.D)
+		return 4
 	case 0x83: // ADD A,E
-		return c.add8(c.Reg.E)
+		c.add8(c.Reg.E)
+		return 4
 	case 0x84: // ADD A,H
-		return c.add8(c.Reg.H)
+		c.add8(c.Reg.H)
+		return 4
 	case 0x85: // ADD A,L
-		return c.add8(c.Reg.L)
+		c.add8(c.Reg.L)
+		return 4
 	case 0x86: // ADD A,(HL)
 		val := c.Bus.ReadByte(c.Reg.HL())
 		c.add8(val)
 		return 8
 	case 0x87: // ADD A,A
-		return c.add8(c.Reg.A)
+		c.add8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -345,7 +352,7 @@ func (c *CPU) ld8ToMem(addr uint16, src uint8) int {
 
 // add8 adds val to A, sets flags accordingly, and returns the cycle cost of
 // a register-to-register ALU op (4 - no bus access beyond the opcode fetch).
-func (c *CPU) add8(val uint8) int {
+func (c *CPU) add8(val uint8) {
 	a := c.Reg.A
 	result := a + val
 
@@ -355,5 +362,4 @@ func (c *CPU) add8(val uint8) int {
 	c.Reg.SetFlag(FlagC, uint16(a)+uint16(val) > 0xFF)
 
 	c.Reg.A = result
-	return 4
 }
