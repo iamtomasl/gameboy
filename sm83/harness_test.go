@@ -1087,3 +1087,54 @@ func TestStep_ADC_A_HL_d8(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_SUB_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+		a, src uint8
+		wantA  uint8
+		wantZ  bool
+		wantH  bool
+		wantC  bool
+	}{
+		{"SUB B no borrow", 0x90, func(r *Registers, v uint8) { r.B = v }, 0x30, 0x10, 0x20, false, false, false},
+		{"SUB C exact zero", 0x91, func(r *Registers, v uint8) { r.C = v }, 0x10, 0x10, 0x00, true, false, false},
+		{"SUB D half-borrow", 0x92, func(r *Registers, v uint8) { r.D = v }, 0x10, 0x01, 0x0F, false, true, false},
+		{"SUB E full borrow", 0x93, func(r *Registers, v uint8) { r.E = v }, 0x00, 0x01, 0xFF, false, true, true},
+		{"SUB A always zero", 0x97, func(r *Registers, v uint8) { r.A = v }, 0x42, 0x42, 0x00, true, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if !cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be set after SUB")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+		})
+	}
+}

@@ -296,6 +296,27 @@ func (c *CPU) Step() int {
 	case 0x8F: // ADC A,A
 		c.adc8(c.Reg.A)
 		return 4
+	case 0x90: // SUB A,B
+		c.sub8(c.Reg.B)
+		return 4
+	case 0x91: // SUB A,C
+		c.sub8(c.Reg.C)
+		return 4
+	case 0x92: // SUB A,D
+		c.sub8(c.Reg.D)
+		return 4
+	case 0x93: // SUB A,E
+		c.sub8(c.Reg.E)
+		return 4
+	case 0x94: // SUB A,H
+		c.sub8(c.Reg.H)
+		return 4
+	case 0x95: // SUB A,L
+		c.sub8(c.Reg.L)
+		return 4
+	case 0x97: // SUB A,A
+		c.sub8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -407,6 +428,19 @@ func (c *CPU) adc8(val uint8) {
 	c.Reg.SetFlag(FlagN, false)
 	c.Reg.SetFlag(FlagH, (a&0x0F)+(val&0x0F)+carryIn > 0x0F)
 	c.Reg.SetFlag(FlagC, uint16(a)+uint16(val)+uint16(carryIn) > 0xFF)
+
+	c.Reg.A = result
+}
+
+// sub8 subtracts val from A and sets flags accordingly.
+func (c *CPU) sub8(val uint8) {
+	a := c.Reg.A
+	result := a - val
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, true)
+	c.Reg.SetFlag(FlagH, (a&0x0F) < (val&0x0F))
+	c.Reg.SetFlag(FlagC, a < val)
 
 	c.Reg.A = result
 }
