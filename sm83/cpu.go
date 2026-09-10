@@ -346,6 +346,31 @@ func (c *CPU) Step() int {
 	case 0x9F: // SBC A,A
 		c.sbc8(c.Reg.A)
 		return 4
+	case 0xA0: // AND A,B
+		c.and8(c.Reg.B)
+		return 4
+	case 0xA1: // AND A,C
+		c.and8(c.Reg.C)
+		return 4
+	case 0xA2: // AND A,D
+		c.and8(c.Reg.D)
+		return 4
+	case 0xA3: // AND A,E
+		c.and8(c.Reg.E)
+		return 4
+	case 0xA4: // AND A,H
+		c.and8(c.Reg.H)
+		return 4
+	case 0xA5: // AND A,L
+		c.and8(c.Reg.L)
+		return 4
+	case 0xA6: // AND A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.and8(val)
+		return 8
+	case 0xA7: // AND A,A
+		c.and8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -373,6 +398,11 @@ func (c *CPU) Step() int {
 		return 12
 	case 0xE2: // LD (C),A
 		c.Bus.WriteByte(0xFF00+uint16(c.Reg.C), c.Reg.A)
+		return 8
+	case 0xE6: // AND A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.and8(val)
 		return 8
 	case 0xEA: // LD (a16),A
 		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
@@ -500,4 +530,16 @@ func (c *CPU) sbc8(val uint8) {
 	c.Reg.SetFlag(FlagC, uint16(a) < uint16(val)+uint16(borrowIn))
 
 	c.Reg.A = result
+}
+
+// and8 ANDs val into A and sets flags accordingly. H is always set for
+// this instruction - a fixed hardware behavior, not derived from the
+// operands.
+func (c *CPU) and8(val uint8) {
+	c.Reg.A &= val
+
+	c.Reg.SetFlag(FlagZ, c.Reg.A == 0)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, true)
+	c.Reg.SetFlag(FlagC, false)
 }

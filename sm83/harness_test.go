@@ -1272,3 +1272,89 @@ func TestStep_SBC_A_HL_d8(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_AND_A_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+		a, src uint8
+		wantA  uint8
+		wantZ  bool
+	}{
+		{"AND B partial overlap", 0xA0, func(r *Registers, v uint8) { r.B = v }, 0xF0, 0x3C, 0x30, false},
+		{"AND C no overlap -> zero", 0xA1, func(r *Registers, v uint8) { r.C = v }, 0xF0, 0x0F, 0x00, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be cleared after AND")
+			}
+			if !cpu.Reg.Flag(FlagH) {
+				t.Fatal("H should always be SET after AND")
+			}
+			if cpu.Reg.Flag(FlagC) {
+				t.Fatal("C should always be cleared after AND")
+			}
+		})
+	}
+}
+
+func TestStep_AND_A_HL_d8(t *testing.T) {
+	t.Run("AND A,(HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xA6)
+		mem.WriteByte(0x1000, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xFF
+		cpu.Reg.SetHL(0x1000)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x0F {
+			t.Fatalf("A = 0x%02X, want 0x0F", cpu.Reg.A)
+		}
+	})
+
+	t.Run("AND A,d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xE6)
+		mem.WriteByte(0x0001, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xFF
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x0F {
+			t.Fatalf("A = 0x%02X, want 0x0F", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after AND A,d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}
