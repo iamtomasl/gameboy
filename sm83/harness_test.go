@@ -853,3 +853,53 @@ func TestStep_LD_a16_SP(t *testing.T) {
 		t.Fatalf("PC after LD (a16),SP = %d, want 3", cpu.Reg.PC)
 	}
 }
+
+func TestStep_LD_HL_SPr8(t *testing.T) {
+	tests := []struct {
+		name   string
+		sp     uint16
+		offset uint8 // raw byte; may represent a negative r8
+		wantHL uint16
+		wantH  bool
+		wantC  bool
+	}{
+		{"positive, no carry", 0x0005, 0x02, 0x0007, false, false},
+		{"positive, wraps with carry+half-carry", 0xFFFF, 0x01, 0x0000, true, true},
+		{"negative offset, still sets carry+half-carry", 0x0005, 0xFF /* -1 */, 0x0004, true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, 0xF8) // LD HL,SP+r8
+			mem.WriteByte(0x0001, tt.offset)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SP = tt.sp
+
+			cycles := cpu.Step()
+
+			if cycles != 12 {
+				t.Fatalf("Step() returned %d cycles, want 12", cycles)
+			}
+			if cpu.Reg.HL() != tt.wantHL {
+				t.Fatalf("HL = 0x%04X, want 0x%04X", cpu.Reg.HL(), tt.wantHL)
+			}
+			if cpu.Reg.Flag(FlagZ) {
+				t.Fatal("Z flag should always be cleared for this instruction")
+			}
+			if cpu.Reg.Flag(FlagN) {
+				t.Fatal("N flag should always be cleared for this instruction")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H flag = %v, want %v", got, tt.wantH)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C flag = %v, want %v", got, tt.wantC)
+			}
+			if cpu.Reg.PC != 2 {
+				t.Fatalf("PC after LD HL,SP+r8 = %d, want 2", cpu.Reg.PC)
+			}
+		})
+	}
+}

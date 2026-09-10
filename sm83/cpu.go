@@ -276,6 +276,20 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Reg.A = c.Bus.ReadByte(hi<<8 | lo)
 		return 16
+	case 0xF8: // LD HL,SP+r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+
+		sp := c.Reg.SP
+		result := uint16(int16(sp) + int16(offset))
+
+		c.Reg.SetFlag(FlagZ, false)
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, (sp&0x0F)+uint16(uint8(offset)&0x0F) > 0x0F)
+		c.Reg.SetFlag(FlagC, (sp&0xFF)+uint16(uint8(offset)) > 0xFF)
+
+		c.Reg.SetHL(result)
+		return 12
 	case 0xF9: // LD SP,HL
 		c.Reg.SP = c.Reg.HL()
 		return 8
