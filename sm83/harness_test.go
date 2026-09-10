@@ -1772,3 +1772,42 @@ func TestStep_INC_DEC_HL(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_INC_DEC_rr(t *testing.T) {
+	tests := []struct {
+		name    string
+		opcode  uint8
+		setup   func(r *Registers)
+		getVal  func(r *Registers) uint16
+		wantVal uint16
+	}{
+		{"INC BC", 0x03, func(r *Registers) { r.SetBC(0x00FF) }, func(r *Registers) uint16 { return r.BC() }, 0x0100},
+		{"INC SP", 0x33, func(r *Registers) { r.SP = 0xFFFF }, func(r *Registers) uint16 { return r.SP }, 0x0000},
+		{"DEC DE", 0x1B, func(r *Registers) { r.SetDE(0x0100) }, func(r *Registers) uint16 { return r.DE() }, 0x00FF},
+		{"DEC HL", 0x2B, func(r *Registers) { r.SetHL(0x0000) }, func(r *Registers) uint16 { return r.HL() }, 0xFFFF},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			tt.setup(&cpu.Reg)
+			// Set every flag beforehand to confirm none of them move.
+			cpu.Reg.F = FlagZ | FlagN | FlagH | FlagC
+
+			cycles := cpu.Step()
+
+			if cycles != 8 {
+				t.Fatalf("Step() returned %d cycles, want 8", cycles)
+			}
+			if got := tt.getVal(&cpu.Reg); got != tt.wantVal {
+				t.Fatalf("value = 0x%04X, want 0x%04X", got, tt.wantVal)
+			}
+			if cpu.Reg.F != FlagZ|FlagN|FlagH|FlagC {
+				t.Fatalf("flags changed: F = 0x%02X, want unchanged 0x%02X", cpu.Reg.F, FlagZ|FlagN|FlagH|FlagC)
+			}
+		})
+	}
+}

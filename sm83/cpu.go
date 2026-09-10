@@ -32,6 +32,9 @@ func (c *CPU) Step() int {
 		return 12
 	case 0x02: // LD (BC),A
 		return c.ld8ToMem(c.Reg.BC(), c.Reg.A)
+	case 0x03: // INC BC
+		c.Reg.SetBC(c.Reg.BC() + 1)
+		return 8
 	case 0x04: // INC B
 		c.Reg.B = c.inc8(c.Reg.B)
 		return 4
@@ -53,6 +56,9 @@ func (c *CPU) Step() int {
 		return 20
 	case 0x0A: // LD A,(BC)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.BC())
+	case 0x0B: // DEC BC
+		c.Reg.SetBC(c.Reg.BC() - 1)
+		return 8
 	case 0x0C: // INC C
 		c.Reg.C = c.inc8(c.Reg.C)
 		return 4
@@ -72,6 +78,9 @@ func (c *CPU) Step() int {
 		return 12
 	case 0x12: // LD (DE),A
 		return c.ld8ToMem(c.Reg.DE(), c.Reg.A)
+	case 0x13: // INC DE
+		c.Reg.SetDE(c.Reg.DE() + 1)
+		return 8
 	case 0x14: // INC D
 		c.Reg.D = c.inc8(c.Reg.D)
 		return 4
@@ -84,6 +93,9 @@ func (c *CPU) Step() int {
 		return 8
 	case 0x1A: // LD A,(DE)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.DE())
+	case 0x1B: // DEC DE
+		c.Reg.SetDE(c.Reg.DE() - 1)
+		return 8
 	case 0x1C: // INC E
 		c.Reg.E = c.inc8(c.Reg.E)
 		return 4
@@ -105,6 +117,9 @@ func (c *CPU) Step() int {
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() + 1)
 		return 8
+	case 0x23: // INC HL
+		c.Reg.SetHL(c.Reg.HL() + 1)
+		return 8
 	case 0x24: // INC H
 		c.Reg.H = c.inc8(c.Reg.H)
 		return 4
@@ -118,6 +133,9 @@ func (c *CPU) Step() int {
 	case 0x2A: // LD A,(HL+)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() + 1)
+		return 8
+	case 0x2B: // DEC HL
+		c.Reg.SetHL(c.Reg.HL() - 1)
 		return 8
 	case 0x2C: // INC L
 		c.Reg.L = c.inc8(c.Reg.L)
@@ -140,6 +158,9 @@ func (c *CPU) Step() int {
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
 		c.Reg.SetHL(c.Reg.HL() - 1)
 		return 8
+	case 0x33: // INC SP
+		c.Reg.SP++
+		return 8
 	case 0x34: // INC (HL)
 		val := c.Bus.ReadByte(c.Reg.HL())
 		c.Bus.WriteByte(c.Reg.HL(), c.inc8(val))
@@ -156,6 +177,9 @@ func (c *CPU) Step() int {
 	case 0x3A: // LD A,(HL-)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() - 1)
+		return 8
+	case 0x3B: // DEC SP
+		c.Reg.SP--
 		return 8
 	case 0x3C: // INC A
 		c.Reg.A = c.inc8(c.Reg.A)
