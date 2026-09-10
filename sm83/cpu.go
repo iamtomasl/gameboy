@@ -421,6 +421,31 @@ func (c *CPU) Step() int {
 	case 0xB7: // OR A,A
 		c.or8(c.Reg.A)
 		return 4
+	case 0xB8: // CP A,B
+		c.cp8(c.Reg.B)
+		return 4
+	case 0xB9: // CP A,C
+		c.cp8(c.Reg.C)
+		return 4
+	case 0xBA: // CP A,D
+		c.cp8(c.Reg.D)
+		return 4
+	case 0xBB: // CP A,E
+		c.cp8(c.Reg.E)
+		return 4
+	case 0xBC: // CP A,H
+		c.cp8(c.Reg.H)
+		return 4
+	case 0xBD: // CP A,L
+		c.cp8(c.Reg.L)
+		return 4
+	case 0xBE: // CP A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.cp8(val)
+		return 8
+	case 0xBF: // CP A,A
+		c.cp8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -502,6 +527,11 @@ func (c *CPU) Step() int {
 		return 12
 	case 0xF9: // LD SP,HL
 		c.Reg.SP = c.Reg.HL()
+		return 8
+	case 0xFE: // CP A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.cp8(val)
 		return 8
 	default:
 		panic("sm83: unimplemented opcode")
@@ -622,4 +652,16 @@ func (c *CPU) xor8(val uint8) {
 	c.Reg.SetFlag(FlagN, false)
 	c.Reg.SetFlag(FlagH, false)
 	c.Reg.SetFlag(FlagC, false)
+}
+
+// cp8 compares A against val by computing A - val for flags only — the
+// result is discarded and A is left unmodified.
+func (c *CPU) cp8(val uint8) {
+	a := c.Reg.A
+	result := a - val
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, true)
+	c.Reg.SetFlag(FlagH, (a&0x0F) < (val&0x0F))
+	c.Reg.SetFlag(FlagC, a < val)
 }

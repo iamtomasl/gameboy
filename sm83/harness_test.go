@@ -1518,3 +1518,97 @@ func TestStep_XOR_A_HL_d8(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_CP_A_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+		a, src uint8
+		wantZ  bool
+		wantH  bool
+		wantC  bool
+	}{
+		{"CP B equal", 0xB8, func(r *Registers, v uint8) { r.B = v }, 0x42, 0x42, true, false, false},
+		{"CP C greater, no borrow", 0xB9, func(r *Registers, v uint8) { r.C = v }, 0x30, 0x10, false, false, false},
+		{"CP D less, full borrow", 0xBA, func(r *Registers, v uint8) { r.D = v }, 0x00, 0x01, false, true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.a {
+				t.Fatalf("A = 0x%02X, want unchanged 0x%02X", cpu.Reg.A, tt.a)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if !cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be set after CP")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+		})
+	}
+}
+
+func TestStep_CP_A_HL_d8(t *testing.T) {
+	t.Run("CP A,(HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xBE)
+		mem.WriteByte(0x1000, 0x42)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x42
+		cpu.Reg.SetHL(0x1000)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x42 {
+			t.Fatalf("A = 0x%02X, want unchanged 0x42", cpu.Reg.A)
+		}
+		if !cpu.Reg.Flag(FlagZ) {
+			t.Fatal("Z should be set when A equals operand")
+		}
+	})
+
+	t.Run("CP A,d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xFE)
+		mem.WriteByte(0x0001, 0x10)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x00
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x00 {
+			t.Fatalf("A = 0x%02X, want unchanged 0x00", cpu.Reg.A)
+		}
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be set when A is less than operand")
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after CP A,d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}
