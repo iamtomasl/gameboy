@@ -368,8 +368,58 @@ func (c *CPU) Step() int {
 		val := c.Bus.ReadByte(c.Reg.HL())
 		c.and8(val)
 		return 8
+	case 0xA8: // XOR A,B
+		c.xor8(c.Reg.B)
+		return 4
+	case 0xA9: // XOR A,C
+		c.xor8(c.Reg.C)
+		return 4
+	case 0xAA: // XOR A,D
+		c.xor8(c.Reg.D)
+		return 4
+	case 0xAB: // XOR A,E
+		c.xor8(c.Reg.E)
+		return 4
+	case 0xAC: // XOR A,H
+		c.xor8(c.Reg.H)
+		return 4
+	case 0xAD: // XOR A,L
+		c.xor8(c.Reg.L)
+		return 4
+	case 0xAE: // XOR A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.xor8(val)
+		return 8
+	case 0xAF: // XOR A,A
+		c.xor8(c.Reg.A)
+		return 4
 	case 0xA7: // AND A,A
 		c.and8(c.Reg.A)
+		return 4
+	case 0xB0: // OR A,B
+		c.or8(c.Reg.B)
+		return 4
+	case 0xB1: // OR A,C
+		c.or8(c.Reg.C)
+		return 4
+	case 0xB2: // OR A,D
+		c.or8(c.Reg.D)
+		return 4
+	case 0xB3: // OR A,E
+		c.or8(c.Reg.E)
+		return 4
+	case 0xB4: // OR A,H
+		c.or8(c.Reg.H)
+		return 4
+	case 0xB5: // OR A,L
+		c.or8(c.Reg.L)
+		return 4
+	case 0xB6: // OR A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.or8(val)
+		return 8
+	case 0xB7: // OR A,A
+		c.or8(c.Reg.A)
 		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
@@ -411,6 +461,11 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Bus.WriteByte(hi<<8|lo, c.Reg.A)
 		return 16
+	case 0xEE: // XOR A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.xor8(val)
+		return 8
 	case 0xF0: // LDH A,(a8)
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -418,6 +473,11 @@ func (c *CPU) Step() int {
 		return 12
 	case 0xF2: // LD A,(C)
 		c.Reg.A = c.Bus.ReadByte(0xFF00 + uint16(c.Reg.C))
+		return 8
+	case 0xF6: // OR A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.or8(val)
 		return 8
 	case 0xFA: // LD A,(a16)
 		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
@@ -541,5 +601,25 @@ func (c *CPU) and8(val uint8) {
 	c.Reg.SetFlag(FlagZ, c.Reg.A == 0)
 	c.Reg.SetFlag(FlagN, false)
 	c.Reg.SetFlag(FlagH, true)
+	c.Reg.SetFlag(FlagC, false)
+}
+
+// or8 ORs val into A and sets flags accordingly.
+func (c *CPU) or8(val uint8) {
+	c.Reg.A |= val
+
+	c.Reg.SetFlag(FlagZ, c.Reg.A == 0)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, false)
+	c.Reg.SetFlag(FlagC, false)
+}
+
+// xor8 XORs val into A and sets flags accordingly.
+func (c *CPU) xor8(val uint8) {
+	c.Reg.A ^= val
+
+	c.Reg.SetFlag(FlagZ, c.Reg.A == 0)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, false)
 	c.Reg.SetFlag(FlagC, false)
 }

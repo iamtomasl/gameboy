@@ -1358,3 +1358,163 @@ func TestStep_AND_A_HL_d8(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_OR_A_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+		a, src uint8
+		wantA  uint8
+		wantZ  bool
+	}{
+		{"OR B combines bits", 0xB0, func(r *Registers, v uint8) { r.B = v }, 0xF0, 0x0F, 0xFF, false},
+		{"OR C both zero", 0xB1, func(r *Registers, v uint8) { r.C = v }, 0x00, 0x00, 0x00, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if cpu.Reg.Flag(FlagN) || cpu.Reg.Flag(FlagH) || cpu.Reg.Flag(FlagC) {
+				t.Fatal("N, H, and C should all be cleared after OR")
+			}
+		})
+	}
+}
+
+func TestStep_OR_A_HL_d8(t *testing.T) {
+	t.Run("OR A,(HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xB6)
+		mem.WriteByte(0x1000, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xF0
+		cpu.Reg.SetHL(0x1000)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0xFF {
+			t.Fatalf("A = 0x%02X, want 0xFF", cpu.Reg.A)
+		}
+	})
+
+	t.Run("OR A,d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xF6)
+		mem.WriteByte(0x0001, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xF0
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0xFF {
+			t.Fatalf("A = 0x%02X, want 0xFF", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after OR A,d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}
+
+func TestStep_XOR_A_r(t *testing.T) {
+	tests := []struct {
+		name   string
+		opcode uint8
+		setSrc func(r *Registers, v uint8)
+		a, src uint8
+		wantA  uint8
+		wantZ  bool
+	}{
+		{"XOR B toggles differing bits", 0xA8, func(r *Registers, v uint8) { r.B = v }, 0xFF, 0x0F, 0xF0, false},
+		{"XOR A,A always zeroes A", 0xAF, func(r *Registers, v uint8) { r.A = v }, 0x00, 0x7A, 0x00, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if cpu.Reg.Flag(FlagN) || cpu.Reg.Flag(FlagH) || cpu.Reg.Flag(FlagC) {
+				t.Fatal("N, H, and C should all be cleared after XOR")
+			}
+		})
+	}
+}
+
+func TestStep_XOR_A_HL_d8(t *testing.T) {
+	t.Run("XOR A,(HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xAE)
+		mem.WriteByte(0x1000, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xFF
+		cpu.Reg.SetHL(0x1000)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0xF0 {
+			t.Fatalf("A = 0x%02X, want 0xF0", cpu.Reg.A)
+		}
+	})
+
+	t.Run("XOR A,d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xEE)
+		mem.WriteByte(0x0001, 0x0F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0xFF
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0xF0 {
+			t.Fatalf("A = 0x%02X, want 0xF0", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after XOR A,d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}
