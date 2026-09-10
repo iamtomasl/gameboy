@@ -24,11 +24,7 @@ func (c *CPU) Step() int {
 	case 0x00: // NOP
 		return 4
 	case 0x01: // LD BC,d16
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Reg.SetBC(hi<<8 | lo)
+		c.Reg.SetBC(c.read16Immediate())
 		return 12
 	case 0x02: // LD (BC),A
 		return c.ld8ToMem(c.Reg.BC(), c.Reg.A)
@@ -46,11 +42,7 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		return 8
 	case 0x08: // LD (a16), SP
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		addr := hi<<8 | lo
+		addr := c.read16Immediate()
 		c.Bus.WriteByte(addr, uint8(c.Reg.SP))
 		c.Bus.WriteByte(addr+1, uint8(c.Reg.SP>>8))
 		return 20
@@ -70,11 +62,7 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		return 8
 	case 0x11: // LD DE,d16
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Reg.SetDE(hi<<8 | lo)
+		c.Reg.SetDE(c.read16Immediate())
 		return 12
 	case 0x12: // LD (DE),A
 		return c.ld8ToMem(c.Reg.DE(), c.Reg.A)
@@ -107,11 +95,7 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		return 8
 	case 0x21: // LD HL,d16
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Reg.SetHL(hi<<8 | lo)
+		c.Reg.SetHL(c.read16Immediate())
 		return 12
 	case 0x22: // LD (HL+),A
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
@@ -148,11 +132,7 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		return 8
 	case 0x31: // LD SP,d16
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Reg.SP = hi<<8 | lo
+		c.Reg.SP = c.read16Immediate()
 		return 12
 	case 0x32: // LD (HL-),A
 		c.Bus.WriteByte(c.Reg.HL(), c.Reg.A)
@@ -554,11 +534,8 @@ func (c *CPU) Step() int {
 		c.and8(val)
 		return 8
 	case 0xEA: // LD (a16),A
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Bus.WriteByte(hi<<8|lo, c.Reg.A)
+		addr := c.read16Immediate()
+		c.Bus.WriteByte(addr, c.Reg.A)
 		return 16
 	case 0xEE: // XOR A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
@@ -579,11 +556,8 @@ func (c *CPU) Step() int {
 		c.or8(val)
 		return 8
 	case 0xFA: // LD A,(a16)
-		lo := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		hi := uint16(c.Bus.ReadByte(c.Reg.PC))
-		c.Reg.PC++
-		c.Reg.A = c.Bus.ReadByte(hi<<8 | lo)
+		addr := c.read16Immediate()
+		c.Reg.A = c.Bus.ReadByte(addr)
 		return 16
 	case 0xF8: // LD HL,SP+r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
@@ -763,4 +737,14 @@ func (c *CPU) dec8(val uint8) uint8 {
 	c.Reg.SetFlag(FlagH, val&0x0F == 0x00)
 
 	return result
+}
+
+// read16Immediate reads a little-endian 16-bit value from the two bytes
+// following the current PC, advancing PC past both bytes.
+func (c *CPU) read16Immediate() uint16 {
+	lo := uint16(c.Bus.ReadByte(c.Reg.PC))
+	c.Reg.PC++
+	hi := uint16(c.Bus.ReadByte(c.Reg.PC))
+	c.Reg.PC++
+	return hi<<8 | lo
 }
