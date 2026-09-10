@@ -993,3 +993,97 @@ func TestStep_ADD_A_d8(t *testing.T) {
 		t.Fatalf("PC after ADD A,d8 = %d, want 2", cpu.Reg.PC)
 	}
 }
+
+func TestStep_ADC_A_r(t *testing.T) {
+	tests := []struct {
+		name    string
+		opcode  uint8
+		setSrc  func(r *Registers, v uint8)
+		a, src  uint8
+		carryIn bool
+		wantA   uint8
+		wantZ   bool
+		wantH   bool
+		wantC   bool
+	}{
+		{"ADC A,B no carry-in", 0x88, func(r *Registers, v uint8) { r.B = v }, 0x10, 0x20, false, 0x30, false, false, false},
+		{"ADC A,C with carry-in", 0x89, func(r *Registers, v uint8) { r.C = v }, 0x10, 0x20, true, 0x31, false, false, false},
+		{"ADC A,D carry-in causes half-carry", 0x8A, func(r *Registers, v uint8) { r.D = v }, 0x0E, 0x01, true, 0x10, false, true, false},
+		{"ADC A,E carry-in causes carry", 0x8B, func(r *Registers, v uint8) { r.E = v }, 0xFF, 0x00, true, 0x00, true, true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			cpu.Reg.SetFlag(FlagC, tt.carryIn)
+			tt.setSrc(&cpu.Reg, tt.src)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagZ); got != tt.wantZ {
+				t.Fatalf("Z = %v, want %v", got, tt.wantZ)
+			}
+			if cpu.Reg.Flag(FlagN) {
+				t.Fatal("N should always be cleared after ADC")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+		})
+	}
+}
+
+func TestStep_ADC_A_HL_d8(t *testing.T) {
+	t.Run("ADC A,(HL)", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x8E)
+		mem.WriteByte(0x1000, 0x01)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x10
+		cpu.Reg.SetHL(0x1000)
+		cpu.Reg.SetFlag(FlagC, true)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x12 {
+			t.Fatalf("A = 0x%02X, want 0x12", cpu.Reg.A)
+		}
+	})
+
+	t.Run("ADC A,d8", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xCE)
+		mem.WriteByte(0x0001, 0x01)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0x10
+		cpu.Reg.SetFlag(FlagC, true)
+
+		cycles := cpu.Step()
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.A != 0x12 {
+			t.Fatalf("A = 0x%02X, want 0x12", cpu.Reg.A)
+		}
+		if cpu.Reg.PC != 2 {
+			t.Fatalf("PC after ADC A,d8 = %d, want 2", cpu.Reg.PC)
+		}
+	})
+}

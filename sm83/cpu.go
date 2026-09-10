@@ -271,10 +271,40 @@ func (c *CPU) Step() int {
 	case 0x87: // ADD A,A
 		c.add8(c.Reg.A)
 		return 4
+	case 0x88: // ADC A,B
+		c.adc8(c.Reg.B)
+		return 4
+	case 0x89: // ADC A,C
+		c.adc8(c.Reg.C)
+		return 4
+	case 0x8A: // ADC A,D
+		c.adc8(c.Reg.D)
+		return 4
+	case 0x8B: // ADC A,E
+		c.adc8(c.Reg.E)
+		return 4
+	case 0x8C: // ADC A,H
+		c.adc8(c.Reg.H)
+		return 4
+	case 0x8D: // ADC A,L
+		c.adc8(c.Reg.L)
+		return 4
+	case 0x8E: // ADC A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.adc8(val)
+		return 8
+	case 0x8F: // ADC A,A
+		c.adc8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.add8(val)
+		return 8
+	case 0xCE: // ADC A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.adc8(val)
 		return 8
 	case 0xE0: // LDH (a8),A
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
@@ -360,6 +390,23 @@ func (c *CPU) add8(val uint8) {
 	c.Reg.SetFlag(FlagN, false)
 	c.Reg.SetFlag(FlagH, (a&0x0F)+(val&0x0F) > 0x0F)
 	c.Reg.SetFlag(FlagC, uint16(a)+uint16(val) > 0xFF)
+
+	c.Reg.A = result
+}
+
+// adc8 adds val plus the current carry flag to A and sets flags accordingly.
+func (c *CPU) adc8(val uint8) {
+	a := c.Reg.A
+	var carryIn uint8
+	if c.Reg.Flag(FlagC) {
+		carryIn = 1
+	}
+	result := a + val + carryIn
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, (a&0x0F)+(val&0x0F)+carryIn > 0x0F)
+	c.Reg.SetFlag(FlagC, uint16(a)+uint16(val)+uint16(carryIn) > 0xFF)
 
 	c.Reg.A = result
 }
