@@ -321,6 +321,31 @@ func (c *CPU) Step() int {
 	case 0x97: // SUB A,A
 		c.sub8(c.Reg.A)
 		return 4
+	case 0x98: // SBC A,B
+		c.sbc8(c.Reg.B)
+		return 4
+	case 0x99: // SBC A,C
+		c.sbc8(c.Reg.C)
+		return 4
+	case 0x9A: // SBC A,D
+		c.sbc8(c.Reg.D)
+		return 4
+	case 0x9B: // SBC A,E
+		c.sbc8(c.Reg.E)
+		return 4
+	case 0x9C: // SBC A,H
+		c.sbc8(c.Reg.H)
+		return 4
+	case 0x9D: // SBC A,L
+		c.sbc8(c.Reg.L)
+		return 4
+	case 0x9E: // SBC A,(HL)
+		val := c.Bus.ReadByte(c.Reg.HL())
+		c.sbc8(val)
+		return 8
+	case 0x9F: // SBC A,A
+		c.sbc8(c.Reg.A)
+		return 4
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -335,6 +360,11 @@ func (c *CPU) Step() int {
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.sub8(val)
+		return 8
+	case 0xDE: // SBC A,d8
+		val := c.Bus.ReadByte(c.Reg.PC)
+		c.Reg.PC++
+		c.sbc8(val)
 		return 8
 	case 0xE0: // LDH (a8),A
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
@@ -450,6 +480,24 @@ func (c *CPU) sub8(val uint8) {
 	c.Reg.SetFlag(FlagN, true)
 	c.Reg.SetFlag(FlagH, (a&0x0F) < (val&0x0F))
 	c.Reg.SetFlag(FlagC, a < val)
+
+	c.Reg.A = result
+}
+
+// sbc8 subtracts val plus the current carry (borrow) flag from A and sets
+// flags accordingly.
+func (c *CPU) sbc8(val uint8) {
+	a := c.Reg.A
+	var borrowIn uint8
+	if c.Reg.Flag(FlagC) {
+		borrowIn = 1
+	}
+	result := a - val - borrowIn
+
+	c.Reg.SetFlag(FlagZ, result == 0)
+	c.Reg.SetFlag(FlagN, true)
+	c.Reg.SetFlag(FlagH, (a&0x0F) < (val&0x0F)+borrowIn)
+	c.Reg.SetFlag(FlagC, uint16(a) < uint16(val)+uint16(borrowIn))
 
 	c.Reg.A = result
 }
