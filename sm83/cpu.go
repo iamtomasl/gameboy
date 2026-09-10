@@ -79,6 +79,11 @@ func (c *CPU) Step() int {
 		c.Reg.D = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x18: // JR r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
+		return 12
 	case 0x1A: // LD A,(DE)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.DE())
 	case 0x1B: // DEC DE

@@ -1847,3 +1847,58 @@ func TestStep_JP(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_JR(t *testing.T) {
+	t.Run("JR forward", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0100, 0x18) // JR r8
+		mem.WriteByte(0x0101, 0x05) // +5
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.PC = 0x0100
+
+		cycles := cpu.Step()
+
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		// PC after fetching opcode+offset is 0x0102; +5 -> 0x0107.
+		if cpu.Reg.PC != 0x0107 {
+			t.Fatalf("PC = 0x%04X, want 0x0107", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("JR backward", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0100, 0x18) // JR r8
+		mem.WriteByte(0x0101, 0xFA) // -6
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.PC = 0x0100
+
+		cycles := cpu.Step()
+
+		if cycles != 12 {
+			t.Fatalf("Step() returned %d cycles, want 12", cycles)
+		}
+		// PC after fetching opcode+offset is 0x0102; -6 -> 0x00FC.
+		if cpu.Reg.PC != 0x00FC {
+			t.Fatalf("PC = 0x%04X, want 0x00FC", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("JR zero offset falls through to next instruction", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0100, 0x18) // JR r8
+		mem.WriteByte(0x0101, 0x00) // +0
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.PC = 0x0100
+
+		cpu.Step()
+
+		if cpu.Reg.PC != 0x0102 {
+			t.Fatalf("PC = 0x%04X, want 0x0102 (next instruction, not JR itself)", cpu.Reg.PC)
+		}
+	})
+}
