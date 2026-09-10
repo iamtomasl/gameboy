@@ -1811,3 +1811,39 @@ func TestStep_INC_DEC_rr(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_JP(t *testing.T) {
+	t.Run("JP a16", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xC3)
+		mem.WriteByte(0x0001, 0x00)
+		mem.WriteByte(0x0002, 0x90) // -> 0x9000
+
+		cpu := NewCPU(&mem)
+		cycles := cpu.Step()
+
+		if cycles != 16 {
+			t.Fatalf("Step() returned %d cycles, want 16", cycles)
+		}
+		if cpu.Reg.PC != 0x9000 {
+			t.Fatalf("PC = 0x%04X, want 0x9000", cpu.Reg.PC)
+		}
+	})
+
+	t.Run("JP HL", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xE9)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x9000)
+
+		cycles := cpu.Step()
+
+		if cycles != 4 {
+			t.Fatalf("Step() returned %d cycles, want 4", cycles)
+		}
+		if cpu.Reg.PC != 0x9000 {
+			t.Fatalf("PC = 0x%04X, want 0x9000", cpu.Reg.PC)
+		}
+	})
+}

@@ -500,6 +500,9 @@ func (c *CPU) Step() int {
 	case 0xBF: // CP A,A
 		c.cp8(c.Reg.A)
 		return 4
+	case 0xC3: // JP a16
+		c.Reg.PC = c.read16Immediate()
+		return 16
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -533,6 +536,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.and8(val)
 		return 8
+	case 0xE9: // JP HL
+		c.Reg.PC = c.Reg.HL()
+		return 4
 	case 0xEA: // LD (a16),A
 		addr := c.read16Immediate()
 		c.Bus.WriteByte(addr, c.Reg.A)
