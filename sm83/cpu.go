@@ -1,5 +1,7 @@
 package sm83
 
+import "fmt"
+
 type CPU struct {
 	Reg         Registers
 	Bus         Bus
@@ -892,6 +894,8 @@ func (c *CPU) Step() int {
 	case 0xFF: // RST 38H
 		c.rst(0x38)
 		return 16
+	case 0xD3, 0xDB, 0xDD, 0xE3, 0xE4, 0xEB, 0xEC, 0xED, 0xF4, 0xFC, 0xFD:
+		panic(fmt.Sprintf("sm83: illegal opcode 0x%02X - this locks up real hardware", opcode))
 	default:
 		panic("sm83: unimplemented opcode")
 	}

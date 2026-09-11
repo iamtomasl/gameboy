@@ -1,6 +1,7 @@
 package sm83
 
 import (
+	"fmt"
 	"testing"
 )
 
@@ -2652,5 +2653,26 @@ func TestStep_STOP(t *testing.T) {
 	}
 	if cpu.Reg.PC != 2 {
 		t.Fatalf("PC after STOP = %d, want 2 (both bytes consumed)", cpu.Reg.PC)
+	}
+}
+
+func TestStep_IllegalOpcodes(t *testing.T) {
+	illegal := []uint8{0xD3, 0xDB, 0xDD, 0xE3, 0xE4, 0xEB, 0xEC, 0xED, 0xF4, 0xFC, 0xFD}
+
+	for _, op := range illegal {
+		t.Run(fmt.Sprintf("0x%02X", op), func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, op)
+
+			cpu := NewCPU(&mem)
+
+			defer func() {
+				if r := recover(); r == nil {
+					t.Fatalf("expected Step() to panic on illegal opcode 0x%02X", op)
+				}
+			}()
+
+			cpu.Step()
+		})
 	}
 }
