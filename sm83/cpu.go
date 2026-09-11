@@ -47,6 +47,9 @@ func (c *CPU) Step() int {
 		c.Bus.WriteByte(addr, uint8(c.Reg.SP))
 		c.Bus.WriteByte(addr+1, uint8(c.Reg.SP>>8))
 		return 20
+	case 0x09: // ADD HL,BC
+		c.addHL(c.Reg.BC())
+		return 8
 	case 0x0A: // LD A,(BC)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.BC())
 	case 0x0B: // DEC BC
@@ -85,6 +88,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
 		return 12
+	case 0x19: // ADD HL,DE
+		c.addHL(c.Reg.DE())
+		return 8
 	case 0x1A: // LD A,(DE)
 		return c.ld8FromMem(&c.Reg.A, c.Reg.DE())
 	case 0x1B: // DEC DE
@@ -135,6 +141,9 @@ func (c *CPU) Step() int {
 			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
 			return 12
 		}
+		return 8
+	case 0x29: // ADD HL,HL
+		c.addHL(c.Reg.HL())
 		return 8
 	case 0x2A: // LD A,(HL+)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
@@ -191,6 +200,9 @@ func (c *CPU) Step() int {
 			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
 			return 12
 		}
+		return 8
+	case 0x39: // ADD HL,SP
+		c.addHL(c.Reg.SP)
 		return 8
 	case 0x3A: // LD A,(HL-)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
@@ -965,4 +977,17 @@ func (c *CPU) pop16() uint16 {
 func (c *CPU) rst(addr uint16) {
 	c.push16(c.Reg.PC)
 	c.Reg.PC = addr
+}
+
+// addHL adds val into HL and sets N/H/C accordingly. Z is deliberately
+// left untouched - real SM83 hardware behavior for this instruction.
+func (c *CPU) addHL(val uint16) {
+	hl := c.Reg.HL()
+	result := hl + val
+
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, (hl&0x0FFF)+(val&0x0FFF) > 0x0FFF)
+	c.Reg.SetFlag(FlagC, uint32(hl)+uint32(val) > 0xFFFF)
+
+	c.Reg.SetHL(result)
 }

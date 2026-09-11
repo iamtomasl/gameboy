@@ -2281,3 +2281,71 @@ func TestStep_PUSH_POP(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_ADD_HL_rr(t *testing.T) {
+	t.Run("ADD HL,BC no flags", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x09)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x0100)
+		cpu.Reg.SetBC(0x0100)
+		cpu.Reg.SetFlag(FlagZ, true) // pre-set to confirm it's untouched
+
+		cycles := cpu.Step()
+
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.HL() != 0x0200 {
+			t.Fatalf("HL = 0x%04X, want 0x0200", cpu.Reg.HL())
+		}
+		if !cpu.Reg.Flag(FlagZ) {
+			t.Fatal("Z should be untouched (still true)")
+		}
+		if cpu.Reg.Flag(FlagH) || cpu.Reg.Flag(FlagC) {
+			t.Fatal("H and C should both be clear for this addition")
+		}
+	})
+
+	t.Run("ADD HL,DE half-carry at bit 11", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x19)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x0FFF)
+		cpu.Reg.SetDE(0x0001)
+
+		cpu.Step()
+
+		if cpu.Reg.HL() != 0x1000 {
+			t.Fatalf("HL = 0x%04X, want 0x1000", cpu.Reg.HL())
+		}
+		if !cpu.Reg.Flag(FlagH) {
+			t.Fatal("H should be set (carry out of bit 11)")
+		}
+		if cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be clear (no carry out of bit 15)")
+		}
+	})
+
+	t.Run("ADD HL,HL carry at bit 15", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x29)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetHL(0x8000)
+
+		cycles := cpu.Step()
+
+		if cycles != 8 {
+			t.Fatalf("Step() returned %d cycles, want 8", cycles)
+		}
+		if cpu.Reg.HL() != 0x0000 {
+			t.Fatalf("HL = 0x%04X, want 0x0000 (wrapped)", cpu.Reg.HL())
+		}
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be set (carry out of bit 15)")
+		}
+	})
+}
