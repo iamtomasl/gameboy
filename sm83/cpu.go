@@ -552,6 +552,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.add8(val)
 		return 8
+	case 0xC9: // RET
+		c.Reg.PC = c.pop16()
+		return 16
 	case 0xCA: // JP Z,a16
 		addr := c.read16Immediate()
 		if c.Reg.Flag(FlagZ) {
@@ -559,6 +562,11 @@ func (c *CPU) Step() int {
 			return 16
 		}
 		return 12
+	case 0xCD: // CALL a16
+		addr := c.read16Immediate()
+		c.push16(c.Reg.PC)
+		c.Reg.PC = addr
+		return 24
 	case 0xCE: // ADC A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -817,5 +825,25 @@ func (c *CPU) read16Immediate() uint16 {
 	c.Reg.PC++
 	hi := uint16(c.Bus.ReadByte(c.Reg.PC))
 	c.Reg.PC++
+	return hi<<8 | lo
+}
+
+// push16 pushes a 16-bit value onto the stack, high byte first, decrementing
+// SP by 2 total. The stack grows downward; SP always points at the next
+// free slot.
+func (c *CPU) push16(val uint16) {
+	c.Reg.SP--
+	c.Bus.WriteByte(c.Reg.SP, uint8(val>>8))
+	c.Reg.SP--
+	c.Bus.WriteByte(c.Reg.SP, uint8(val))
+}
+
+// pop16 pops a 16-bit value off the stack, low byte first, incrementing SP
+// by 2 total - the exact reverse of push16.
+func (c *CPU) pop16() uint16 {
+	lo := uint16(c.Bus.ReadByte(c.Reg.SP))
+	c.Reg.SP++
+	hi := uint16(c.Bus.ReadByte(c.Reg.SP))
+	c.Reg.SP++
 	return hi<<8 | lo
 }

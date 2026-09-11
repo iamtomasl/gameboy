@@ -2000,3 +2000,46 @@ func TestStep_JR_cc(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_CALL_RET(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0100, 0xCD) // CALL a16
+	mem.WriteByte(0x0101, 0x00)
+	mem.WriteByte(0x0102, 0x90) // -> 0x9000
+	mem.WriteByte(0x9000, 0xC9) // RET, sitting at the call target
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.PC = 0x0100
+	cpu.Reg.SP = 0xFFFE // typical post-boot stack top
+
+	cycles := cpu.Step() // execute CALL
+
+	if cycles != 24 {
+		t.Fatalf("CALL: Step() returned %d cycles, want 24", cycles)
+	}
+	if cpu.Reg.PC != 0x9000 {
+		t.Fatalf("PC after CALL = 0x%04X, want 0x9000", cpu.Reg.PC)
+	}
+	if cpu.Reg.SP != 0xFFFC {
+		t.Fatalf("SP after CALL = 0x%04X, want 0xFFFC (decremented by 2)", cpu.Reg.SP)
+	}
+	// Return address (0x0103, right after the 3-byte CALL) should be on the stack.
+	if got := mem.ReadByte(0xFFFC); got != 0x03 {
+		t.Fatalf("mem[0xFFFC] (low byte of return addr) = 0x%02X, want 0x03", got)
+	}
+	if got := mem.ReadByte(0xFFFD); got != 0x01 {
+		t.Fatalf("mem[0xFFFD] (high byte of return addr) = 0x%02X, want 0x01", got)
+	}
+
+	cycles = cpu.Step() // execute RET
+
+	if cycles != 16 {
+		t.Fatalf("RET: Step() returned %d cycles, want 16", cycles)
+	}
+	if cpu.Reg.PC != 0x0103 {
+		t.Fatalf("PC after RET = 0x%04X, want 0x0103 (back to instruction after CALL)", cpu.Reg.PC)
+	}
+	if cpu.Reg.SP != 0xFFFE {
+		t.Fatalf("SP after RET = 0x%04X, want 0xFFFE (restored)", cpu.Reg.SP)
+	}
+}
