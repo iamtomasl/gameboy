@@ -202,6 +202,11 @@ func (c *CPU) Step() int {
 		c.Reg.L = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x2F: // CPL
+		c.Reg.A = ^c.Reg.A
+		c.Reg.SetFlag(FlagN, true)
+		c.Reg.SetFlag(FlagH, true)
+		return 4
 	case 0x30: // JR NC,r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -233,6 +238,11 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Bus.WriteByte(c.Reg.HL(), val)
 		return 12
+	case 0x37: // SCF
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, true)
+		return 4
 	case 0x38: // JR C,r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -261,6 +271,11 @@ func (c *CPU) Step() int {
 		c.Reg.A = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x3F: // CCF
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, !c.Reg.Flag(FlagC))
+		return 4
 	case 0x40: // LD B,B
 		return c.ld8(&c.Reg.B, c.Reg.B)
 	case 0x41: // LD B,C

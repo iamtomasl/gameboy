@@ -2443,3 +2443,70 @@ func TestStep_RotateA(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_CPL_SCF_CCF(t *testing.T) {
+	t.Run("CPL flips all bits", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x2F)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.A = 0b10110010
+		cpu.Reg.SetFlag(FlagZ, true) // confirm untouched
+		cpu.Reg.SetFlag(FlagC, true) // confirm untouched
+
+		cycles := cpu.Step()
+
+		if cycles != 4 {
+			t.Fatalf("Step() returned %d cycles, want 4", cycles)
+		}
+		if want := uint8(0b01001101); cpu.Reg.A != want {
+			t.Fatalf("A = 0b%08b, want 0b%08b", cpu.Reg.A, want)
+		}
+		if !cpu.Reg.Flag(FlagN) || !cpu.Reg.Flag(FlagH) {
+			t.Fatal("N and H should both be set after CPL")
+		}
+		if !cpu.Reg.Flag(FlagZ) || !cpu.Reg.Flag(FlagC) {
+			t.Fatal("Z and C should be untouched by CPL")
+		}
+	})
+
+	t.Run("SCF sets carry unconditionally", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x37)
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetFlag(FlagC, false)
+		cpu.Reg.SetFlag(FlagZ, true) // confirm untouched
+
+		cpu.Step()
+
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be set after SCF")
+		}
+		if cpu.Reg.Flag(FlagN) || cpu.Reg.Flag(FlagH) {
+			t.Fatal("N and H should both be cleared after SCF")
+		}
+		if !cpu.Reg.Flag(FlagZ) {
+			t.Fatal("Z should be untouched by SCF")
+		}
+	})
+
+	t.Run("CCF toggles carry", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0x3F)
+		mem.WriteByte(0x0001, 0x3F) // second CCF to confirm it toggles back
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetFlag(FlagC, false)
+
+		cpu.Step()
+		if !cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be set after first CCF (was false)")
+		}
+
+		cpu.Step()
+		if cpu.Reg.Flag(FlagC) {
+			t.Fatal("C should be cleared after second CCF (was true)")
+		}
+	})
+}
