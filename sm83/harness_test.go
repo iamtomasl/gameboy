@@ -2635,3 +2635,22 @@ func TestStep_DI_CancelsPendingEI(t *testing.T) {
 		t.Fatal("IME should remain false — DI should cancel EI's pending enable")
 	}
 }
+
+func TestStep_STOP(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0x10) // STOP
+	mem.WriteByte(0x0001, 0x00) // required second byte
+
+	cpu := NewCPU(&mem)
+	cycles := cpu.Step()
+
+	if cycles != 4 {
+		t.Fatalf("Step() returned %d cycles, want 4", cycles)
+	}
+	if !cpu.Stopped {
+		t.Fatal("expected Stopped to be true after STOP")
+	}
+	if cpu.Reg.PC != 2 {
+		t.Fatalf("PC after STOP = %d, want 2 (both bytes consumed)", cpu.Reg.PC)
+	}
+}

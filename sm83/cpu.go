@@ -4,6 +4,7 @@ type CPU struct {
 	Reg         Registers
 	Bus         Bus
 	Halted      bool
+	Stopped     bool // set by Stop; full wake/speed-switch behavior not yet implemented
 	IME         bool // Interrupt Master Enable
 	eiCountdown int  // ticks remaining until a pending EI takes effect; see EI's case.
 }
@@ -88,6 +89,14 @@ func (c *CPU) Step() int {
 		c.Reg.SetFlag(FlagN, false)
 		c.Reg.SetFlag(FlagH, false)
 		c.Reg.SetFlag(FlagC, carryOut)
+		return 4
+	case 0x10: // STOP
+		c.Reg.PC++ // STOP is a 2-byte instruction; the second byte (0x00) is unused
+		c.Stopped = true
+		// TODO(cgb): on real hardware STOP also commits a pending double-speed
+		// switch (KEY1 register) and puts the CPU in a low-power state that
+		// wakes on joypad input specifically, not general interrupts like
+		// HALT. Neither joypad wake-up nor CGB speed switching exists yet.
 		return 4
 	case 0x11: // LD DE,d16
 		c.Reg.SetDE(c.read16Immediate())
