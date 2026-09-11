@@ -717,6 +717,16 @@ func (c *CPU) Step() int {
 	case 0xE7: // RST 20H
 		c.rst(0x20)
 		return 16
+	case 0xE8: // ADD SP,r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+
+		sp := c.Reg.SP
+		result := uint16(int16(sp) + int16(offset))
+		c.spOffsetFlags(uint8(offset))
+
+		c.Reg.SP = result
+		return 16
 	case 0xE9: // JP HL
 		c.Reg.PC = c.Reg.HL()
 		return 4
@@ -760,11 +770,7 @@ func (c *CPU) Step() int {
 
 		sp := c.Reg.SP
 		result := uint16(int16(sp) + int16(offset))
-
-		c.Reg.SetFlag(FlagZ, false)
-		c.Reg.SetFlag(FlagN, false)
-		c.Reg.SetFlag(FlagH, (sp&0x0F)+uint16(uint8(offset)&0x0F) > 0x0F)
-		c.Reg.SetFlag(FlagC, (sp&0xFF)+uint16(uint8(offset)) > 0xFF)
+		c.spOffsetFlags(uint8(offset))
 
 		c.Reg.SetHL(result)
 		return 12
@@ -990,4 +996,17 @@ func (c *CPU) addHL(val uint16) {
 	c.Reg.SetFlag(FlagC, uint32(hl)+uint32(val) > 0xFFFF)
 
 	c.Reg.SetHL(result)
+}
+
+// spOffsetFlags computes the Z/N/H/C flags for the "add a signed 8-bit
+// offset to SP" family of instructions (LD HL,SP+r8 and ADD SP,r8). Both
+// instructions compute H/C from byte-only arithmetic on SP's low byte and
+// the raw offset byte, regardless of the offset's sign - a real hardware
+// quirk, not a simplification. Z and N are always cleared for both.
+func (c *CPU) spOffsetFlags(offset uint8) {
+	sp := c.Reg.SP
+	c.Reg.SetFlag(FlagZ, false)
+	c.Reg.SetFlag(FlagN, false)
+	c.Reg.SetFlag(FlagH, (sp&0x0F)+uint16(offset&0x0F) > 0x0F)
+	c.Reg.SetFlag(FlagC, (sp&0xFF)+uint16(offset) > 0xFF)
 }

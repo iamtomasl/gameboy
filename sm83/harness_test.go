@@ -2349,3 +2349,50 @@ func TestStep_ADD_HL_rr(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_ADD_SP_r8(t *testing.T) {
+	tests := []struct {
+		name   string
+		sp     uint16
+		offset uint8
+		wantSP uint16
+		wantH  bool
+		wantC  bool
+	}{
+		{"positive, no carry", 0x0005, 0x02, 0x0007, false, false},
+		{"wraps with carry+half-carry", 0xFFFF, 0x01, 0x0000, true, true},
+		{"negative offset still sets carry+half-carry", 0x0005, 0xFF /* -1 */, 0x0004, true, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, 0xE8) // ADD SP,r8
+			mem.WriteByte(0x0001, tt.offset)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SP = tt.sp
+
+			cycles := cpu.Step()
+
+			if cycles != 16 {
+				t.Fatalf("Step() returned %d cycles, want 16", cycles)
+			}
+			if cpu.Reg.SP != tt.wantSP {
+				t.Fatalf("SP = 0x%04X, want 0x%04X", cpu.Reg.SP, tt.wantSP)
+			}
+			if cpu.Reg.Flag(FlagZ) || cpu.Reg.Flag(FlagN) {
+				t.Fatal("Z and N should always be cleared for ADD SP,r8")
+			}
+			if got := cpu.Reg.Flag(FlagH); got != tt.wantH {
+				t.Fatalf("H = %v, want %v", got, tt.wantH)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+			if cpu.Reg.PC != 2 {
+				t.Fatalf("PC after ADD SP,r8 = %d, want 2", cpu.Reg.PC)
+			}
+		})
+	}
+}
