@@ -567,6 +567,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.add8(val)
 		return 8
+	case 0xC7: // RST 00H
+		c.rst(0x00)
+		return 16
 	case 0xC8: // RET Z
 		if c.Reg.Flag(FlagZ) {
 			c.Reg.PC = c.pop16()
@@ -601,6 +604,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.adc8(val)
 		return 8
+	case 0xCF: // RST 08H
+		c.rst(0x08)
+		return 16
 	case 0xD0: // RET NC
 		if !c.Reg.Flag(FlagC) {
 			c.Reg.PC = c.pop16()
@@ -627,6 +633,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.sub8(val)
 		return 8
+	case 0xD7: // RST 10H
+		c.rst(0x10)
+		return 16
 	case 0xD8: // RET C
 		if c.Reg.Flag(FlagC) {
 			c.Reg.PC = c.pop16()
@@ -659,6 +668,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.sbc8(val)
 		return 8
+	case 0xDF: // RST 18H
+		c.rst(0x18)
+		return 16
 	case 0xE0: // LDH (a8),A
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -672,6 +684,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.and8(val)
 		return 8
+	case 0xE7: // RST 20H
+		c.rst(0x20)
+		return 16
 	case 0xE9: // JP HL
 		c.Reg.PC = c.Reg.HL()
 		return 4
@@ -684,6 +699,9 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.xor8(val)
 		return 8
+	case 0xEF: // RST 28H
+		c.rst(0x28)
+		return 16
 	case 0xF0: // LDH A,(a8)
 		offset := uint16(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -697,9 +715,8 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.or8(val)
 		return 8
-	case 0xFA: // LD A,(a16)
-		addr := c.read16Immediate()
-		c.Reg.A = c.Bus.ReadByte(addr)
+	case 0xF7: // RST 30H
+		c.rst(0x30)
 		return 16
 	case 0xF8: // LD HL,SP+r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
@@ -718,11 +735,18 @@ func (c *CPU) Step() int {
 	case 0xF9: // LD SP,HL
 		c.Reg.SP = c.Reg.HL()
 		return 8
+	case 0xFA: // LD A,(a16)
+		addr := c.read16Immediate()
+		c.Reg.A = c.Bus.ReadByte(addr)
+		return 16
 	case 0xFE: // CP A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.cp8(val)
 		return 8
+	case 0xFF: // RST 38H
+		c.rst(0x38)
+		return 16
 	default:
 		panic("sm83: unimplemented opcode")
 	}
@@ -909,4 +933,12 @@ func (c *CPU) pop16() uint16 {
 	hi := uint16(c.Bus.ReadByte(c.Reg.SP))
 	c.Reg.SP++
 	return hi<<8 | lo
+}
+
+// rst pushes the current PC and jumps to one of the 8 fixed low-memory
+// addresses (0x00, 0x08, 0x10, ... 0x38) used by the RST instruction and,
+// historically, the CPU's interrupt vectors.
+func (c *CPU) rst(addr uint16) {
+	c.push16(c.Reg.PC)
+	c.Reg.PC = addr
 }

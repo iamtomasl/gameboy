@@ -2185,3 +2185,49 @@ func TestStep_RETI(t *testing.T) {
 		t.Fatal("IME should be true after RETI")
 	}
 }
+
+func TestStep_RST(t *testing.T) {
+	tests := []struct {
+		name     string
+		opcode   uint8
+		wantAddr uint16
+	}{
+		{"RST 00H", 0xC7, 0x0000},
+		{"RST 08H", 0xCF, 0x0008},
+		{"RST 10H", 0xD7, 0x0010},
+		{"RST 18H", 0xDF, 0x0018},
+		{"RST 20H", 0xE7, 0x0020},
+		{"RST 28H", 0xEF, 0x0028},
+		{"RST 30H", 0xF7, 0x0030},
+		{"RST 38H", 0xFF, 0x0038},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0100, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.PC = 0x0100
+			cpu.Reg.SP = 0xFFFE
+
+			cycles := cpu.Step()
+
+			if cycles != 16 {
+				t.Fatalf("Step() returned %d cycles, want 16", cycles)
+			}
+			if cpu.Reg.PC != tt.wantAddr {
+				t.Fatalf("PC = 0x%04X, want 0x%04X", cpu.Reg.PC, tt.wantAddr)
+			}
+			if cpu.Reg.SP != 0xFFFC {
+				t.Fatalf("SP = 0x%04X, want 0xFFFC (pushed return addr)", cpu.Reg.SP)
+			}
+			if got := mem.ReadByte(0xFFFC); got != 0x01 {
+				t.Fatalf("mem[0xFFFC] (low byte of return addr) = 0x%02X, want 0x01", got)
+			}
+			if got := mem.ReadByte(0xFFFD); got != 0x01 {
+				t.Fatalf("mem[0xFFFD] (high byte of return addr) = 0x%02X, want 0x01", got)
+			}
+		})
+	}
+}
