@@ -2043,3 +2043,118 @@ func TestStep_CALL_RET(t *testing.T) {
 		t.Fatalf("SP after RET = 0x%04X, want 0xFFFE (restored)", cpu.Reg.SP)
 	}
 }
+
+func TestStep_CALL_cc(t *testing.T) {
+	tests := []struct {
+		name      string
+		opcode    uint8
+		flag      uint8
+		flagValue bool
+		wantTaken bool
+	}{
+		{"CALL NZ,a16 taken", 0xC4, FlagZ, false, true},
+		{"CALL NZ,a16 not taken", 0xC4, FlagZ, true, false},
+		{"CALL Z,a16 taken", 0xCC, FlagZ, true, true},
+		{"CALL Z,a16 not taken", 0xCC, FlagZ, false, false},
+		{"CALL NC,a16 taken", 0xD4, FlagC, false, true},
+		{"CALL NC,a16 not taken", 0xD4, FlagC, true, false},
+		{"CALL C,a16 taken", 0xDC, FlagC, true, true},
+		{"CALL C,a16 not taken", 0xDC, FlagC, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0100, tt.opcode)
+			mem.WriteByte(0x0101, 0x00)
+			mem.WriteByte(0x0102, 0x90) // -> 0x9000
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.PC = 0x0100
+			cpu.Reg.SP = 0xFFFE
+			cpu.Reg.SetFlag(tt.flag, tt.flagValue)
+
+			cycles := cpu.Step()
+
+			if tt.wantTaken {
+				if cycles != 24 {
+					t.Fatalf("Step() returned %d cycles, want 24", cycles)
+				}
+				if cpu.Reg.PC != 0x9000 {
+					t.Fatalf("PC = 0x%04X, want 0x9000 (call taken)", cpu.Reg.PC)
+				}
+				if cpu.Reg.SP != 0xFFFC {
+					t.Fatalf("SP = 0x%04X, want 0xFFFC (pushed return addr)", cpu.Reg.SP)
+				}
+			} else {
+				if cycles != 12 {
+					t.Fatalf("Step() returned %d cycles, want 12", cycles)
+				}
+				if cpu.Reg.PC != 0x0103 {
+					t.Fatalf("PC = 0x%04X, want 0x0103 (fell through)", cpu.Reg.PC)
+				}
+				if cpu.Reg.SP != 0xFFFE {
+					t.Fatalf("SP = 0x%04X, want unchanged 0xFFFE (no push)", cpu.Reg.SP)
+				}
+			}
+		})
+	}
+}
+
+func TestStep_RET_cc(t *testing.T) {
+	tests := []struct {
+		name      string
+		opcode    uint8
+		flag      uint8
+		flagValue bool
+		wantTaken bool
+	}{
+		{"RET NZ taken", 0xC0, FlagZ, false, true},
+		{"RET NZ not taken", 0xC0, FlagZ, true, false},
+		{"RET Z taken", 0xC8, FlagZ, true, true},
+		{"RET Z not taken", 0xC8, FlagZ, false, false},
+		{"RET NC taken", 0xD0, FlagC, false, true},
+		{"RET NC not taken", 0xD0, FlagC, true, false},
+		{"RET C taken", 0xD8, FlagC, true, true},
+		{"RET C not taken", 0xD8, FlagC, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0100, tt.opcode)
+			// Pre-load a return address on the stack, as if a prior CALL pushed it.
+			mem.WriteByte(0xFFFC, 0x34) // low byte
+			mem.WriteByte(0xFFFD, 0x12) // high byte -> 0x1234
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.PC = 0x0100
+			cpu.Reg.SP = 0xFFFC
+			cpu.Reg.SetFlag(tt.flag, tt.flagValue)
+
+			cycles := cpu.Step()
+
+			if tt.wantTaken {
+				if cycles != 20 {
+					t.Fatalf("Step() returned %d cycles, want 20", cycles)
+				}
+				if cpu.Reg.PC != 0x1234 {
+					t.Fatalf("PC = 0x%04X, want 0x1234 (return taken)", cpu.Reg.PC)
+				}
+				if cpu.Reg.SP != 0xFFFE {
+					t.Fatalf("SP = 0x%04X, want 0xFFFE (popped)", cpu.Reg.SP)
+				}
+			} else {
+				if cycles != 8 {
+					t.Fatalf("Step() returned %d cycles, want 8", cycles)
+				}
+				if cpu.Reg.PC != 0x0101 {
+					t.Fatalf("PC = 0x%04X, want 0x0101 (fell through)", cpu.Reg.PC)
+				}
+				if cpu.Reg.SP != 0xFFFC {
+					t.Fatalf("SP = 0x%04X, want unchanged 0xFFFC (no pop)", cpu.Reg.SP)
+				}
+			}
+		})
+	}
+}

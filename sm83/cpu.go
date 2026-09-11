@@ -537,6 +537,12 @@ func (c *CPU) Step() int {
 	case 0xBF: // CP A,A
 		c.cp8(c.Reg.A)
 		return 4
+	case 0xC0: // RET NZ
+		if !c.Reg.Flag(FlagZ) {
+			c.Reg.PC = c.pop16()
+			return 20
+		}
+		return 8
 	case 0xC2: // JP NZ,a16
 		addr := c.read16Immediate()
 		if !c.Reg.Flag(FlagZ) {
@@ -547,10 +553,24 @@ func (c *CPU) Step() int {
 	case 0xC3: // JP a16
 		c.Reg.PC = c.read16Immediate()
 		return 16
+	case 0xC4: // CALL NZ,a16
+		addr := c.read16Immediate()
+		if !c.Reg.Flag(FlagZ) {
+			c.push16(c.Reg.PC)
+			c.Reg.PC = addr
+			return 24
+		}
+		return 12
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.add8(val)
+		return 8
+	case 0xC8: // RET Z
+		if c.Reg.Flag(FlagZ) {
+			c.Reg.PC = c.pop16()
+			return 20
+		}
 		return 8
 	case 0xC9: // RET
 		c.Reg.PC = c.pop16()
@@ -560,6 +580,14 @@ func (c *CPU) Step() int {
 		if c.Reg.Flag(FlagZ) {
 			c.Reg.PC = addr
 			return 16
+		}
+		return 12
+	case 0xCC: // CALL Z,a16
+		addr := c.read16Immediate()
+		if c.Reg.Flag(FlagZ) {
+			c.push16(c.Reg.PC)
+			c.Reg.PC = addr
+			return 24
 		}
 		return 12
 	case 0xCD: // CALL a16
@@ -572,6 +600,12 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.adc8(val)
 		return 8
+	case 0xD0: // RET NC
+		if !c.Reg.Flag(FlagC) {
+			c.Reg.PC = c.pop16()
+			return 20
+		}
+		return 8
 	case 0xD2: // JP NC,a16
 		addr := c.read16Immediate()
 		if !c.Reg.Flag(FlagC) {
@@ -579,16 +613,38 @@ func (c *CPU) Step() int {
 			return 16
 		}
 		return 12
+	case 0xD4: // CALL NC,a16
+		addr := c.read16Immediate()
+		if !c.Reg.Flag(FlagC) {
+			c.push16(c.Reg.PC)
+			c.Reg.PC = addr
+			return 24
+		}
+		return 12
 	case 0xD6: // SUB A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.sub8(val)
+		return 8
+	case 0xD8: // RET C
+		if c.Reg.Flag(FlagC) {
+			c.Reg.PC = c.pop16()
+			return 20
+		}
 		return 8
 	case 0xDA: // JP C,a16
 		addr := c.read16Immediate()
 		if c.Reg.Flag(FlagC) {
 			c.Reg.PC = addr
 			return 16
+		}
+		return 12
+	case 0xDC: // CALL C,a16
+		addr := c.read16Immediate()
+		if c.Reg.Flag(FlagC) {
+			c.push16(c.Reg.PC)
+			c.Reg.PC = addr
+			return 24
 		}
 		return 12
 	case 0xDE: // SBC A,d8
