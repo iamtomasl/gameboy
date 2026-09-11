@@ -4,6 +4,7 @@ type CPU struct {
 	Reg    Registers
 	Bus    Bus
 	Halted bool
+	IME    bool // Interrupt Master Enable
 }
 
 func NewCPU(bus Bus) *CPU {
@@ -632,6 +633,12 @@ func (c *CPU) Step() int {
 			return 20
 		}
 		return 8
+	case 0xD9: // RETI
+		c.Reg.PC = c.pop16()
+		c.IME = true
+		// TODO(interrupts): this correctly sets IME, but nothing yet checks
+		// it to actually dispatch pending interrupts - that's phase 4.
+		return 16
 	case 0xDA: // JP C,a16
 		addr := c.read16Immediate()
 		if c.Reg.Flag(FlagC) {

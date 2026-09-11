@@ -2158,3 +2158,30 @@ func TestStep_RET_cc(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_RETI(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0100, 0xD9) // RETI
+	mem.WriteByte(0xFFFC, 0x34)
+	mem.WriteByte(0xFFFD, 0x12) // return address 0x1234
+
+	cpu := NewCPU(&mem)
+	cpu.Reg.PC = 0x0100
+	cpu.Reg.SP = 0xFFFC
+	cpu.IME = false // simulate having been cleared on interrupt entry
+
+	cycles := cpu.Step()
+
+	if cycles != 16 {
+		t.Fatalf("Step() returned %d cycles, want 16", cycles)
+	}
+	if cpu.Reg.PC != 0x1234 {
+		t.Fatalf("PC = 0x%04X, want 0x1234", cpu.Reg.PC)
+	}
+	if cpu.Reg.SP != 0xFFFE {
+		t.Fatalf("SP = 0x%04X, want 0xFFFE (popped)", cpu.Reg.SP)
+	}
+	if !cpu.IME {
+		t.Fatal("IME should be true after RETI")
+	}
+}
