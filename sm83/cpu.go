@@ -544,6 +544,9 @@ func (c *CPU) Step() int {
 			return 20
 		}
 		return 8
+	case 0xC1: // POP BC
+		c.Reg.SetBC(c.pop16())
+		return 12
 	case 0xC2: // JP NZ,a16
 		addr := c.read16Immediate()
 		if !c.Reg.Flag(FlagZ) {
@@ -562,6 +565,9 @@ func (c *CPU) Step() int {
 			return 24
 		}
 		return 12
+	case 0xC5: // PUSH BC
+		c.push16(c.Reg.BC())
+		return 16
 	case 0xC6: // ADD A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -613,6 +619,9 @@ func (c *CPU) Step() int {
 			return 20
 		}
 		return 8
+	case 0xD1: // POP DE
+		c.Reg.SetDE(c.pop16())
+		return 12
 	case 0xD2: // JP NC,a16
 		addr := c.read16Immediate()
 		if !c.Reg.Flag(FlagC) {
@@ -628,6 +637,9 @@ func (c *CPU) Step() int {
 			return 24
 		}
 		return 12
+	case 0xD5: // PUSH DE
+		c.push16(c.Reg.DE())
+		return 16
 	case 0xD6: // SUB A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -676,9 +688,15 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Bus.WriteByte(0xFF00+offset, c.Reg.A)
 		return 12
+	case 0xE1: // POP HL
+		c.Reg.SetHL(c.pop16())
+		return 12
 	case 0xE2: // LD (C),A
 		c.Bus.WriteByte(0xFF00+uint16(c.Reg.C), c.Reg.A)
 		return 8
+	case 0xE5: // PUSH HL
+		c.push16(c.Reg.HL())
+		return 16
 	case 0xE6: // AND A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
@@ -707,9 +725,15 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Reg.A = c.Bus.ReadByte(0xFF00 + offset)
 		return 12
+	case 0xF1: // POP AF
+		c.Reg.SetAF(c.pop16())
+		return 12
 	case 0xF2: // LD A,(C)
 		c.Reg.A = c.Bus.ReadByte(0xFF00 + uint16(c.Reg.C))
 		return 8
+	case 0xF5: // PUSH AF
+		c.push16(c.Reg.AF())
+		return 16
 	case 0xF6: // OR A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++

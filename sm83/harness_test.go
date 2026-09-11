@@ -2231,3 +2231,53 @@ func TestStep_RST(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_PUSH_POP(t *testing.T) {
+	t.Run("PUSH BC / POP DE round-trip", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xC5) // PUSH BC
+		mem.WriteByte(0x0001, 0xD1) // POP DE
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SetBC(0xBEEF)
+		cpu.Reg.SP = 0xFFFE
+
+		cycles := cpu.Step() // PUSH BC
+		if cycles != 16 {
+			t.Fatalf("PUSH: Step() returned %d cycles, want 16", cycles)
+		}
+		if cpu.Reg.SP != 0xFFFC {
+			t.Fatalf("SP after PUSH = 0x%04X, want 0xFFFC", cpu.Reg.SP)
+		}
+
+		cycles = cpu.Step() // POP DE
+		if cycles != 12 {
+			t.Fatalf("POP: Step() returned %d cycles, want 12", cycles)
+		}
+		if cpu.Reg.DE() != 0xBEEF {
+			t.Fatalf("DE = 0x%04X, want 0xBEEF", cpu.Reg.DE())
+		}
+		if cpu.Reg.SP != 0xFFFE {
+			t.Fatalf("SP after POP = 0x%04X, want restored 0xFFFE", cpu.Reg.SP)
+		}
+	})
+
+	t.Run("POP AF masks low nibble of F", func(t *testing.T) {
+		var mem flatMemory
+		mem.WriteByte(0x0000, 0xF1) // POP AF
+		mem.WriteByte(0xFFFC, 0xFF) // low byte -> would-be F, garbage low nibble
+		mem.WriteByte(0xFFFD, 0x12) // high byte -> A
+
+		cpu := NewCPU(&mem)
+		cpu.Reg.SP = 0xFFFC
+
+		cpu.Step()
+
+		if cpu.Reg.A != 0x12 {
+			t.Fatalf("A = 0x%02X, want 0x12", cpu.Reg.A)
+		}
+		if cpu.Reg.F != 0xF0 {
+			t.Fatalf("F = 0x%02X, want 0xF0 (low nibble masked off)", cpu.Reg.F)
+		}
+	})
+}
