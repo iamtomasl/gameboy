@@ -1,10 +1,11 @@
 package sm83
 
 type CPU struct {
-	Reg    Registers
-	Bus    Bus
-	Halted bool
-	IME    bool // Interrupt Master Enable
+	Reg         Registers
+	Bus         Bus
+	Halted      bool
+	IME         bool // Interrupt Master Enable
+	eiCountdown int  // ticks remaining until a pending EI takes effect; see EI's case.
 }
 
 func NewCPU(bus Bus) *CPU {
@@ -12,6 +13,13 @@ func NewCPU(bus Bus) *CPU {
 }
 
 func (c *CPU) Step() int {
+	if c.eiCountdown > 0 {
+		c.eiCountdown--
+		if c.eiCountdown == 0 {
+			c.IME = true
+		}
+	}
+
 	if c.Halted {
 		// TODO(interrupts): a pending interrupt should wake the CPU here.
 		// Until interrupts exist, a halted CPU just idles forever.
@@ -832,6 +840,10 @@ func (c *CPU) Step() int {
 	case 0xF2: // LD A,(C)
 		c.Reg.A = c.Bus.ReadByte(0xFF00 + uint16(c.Reg.C))
 		return 8
+	case 0xF3: // DI
+		c.IME = false
+		c.eiCountdown = 0 // also cancels any pending EI that hasn't taken effect yet
+		return 4
 	case 0xF5: // PUSH AF
 		c.push16(c.Reg.AF())
 		return 16
@@ -860,6 +872,9 @@ func (c *CPU) Step() int {
 		addr := c.read16Immediate()
 		c.Reg.A = c.Bus.ReadByte(addr)
 		return 16
+	case 0xFB: // EI
+		c.eiCountdown = 2
+		return 4
 	case 0xFE: // CP A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++

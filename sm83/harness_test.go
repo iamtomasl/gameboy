@@ -2577,3 +2577,61 @@ func TestStep_DAA(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_DI(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xF3) // DI
+
+	cpu := NewCPU(&mem)
+	cpu.IME = true
+
+	cycles := cpu.Step()
+
+	if cycles != 4 {
+		t.Fatalf("Step() returned %d cycles, want 4", cycles)
+	}
+	if cpu.IME {
+		t.Fatal("IME should be false immediately after DI")
+	}
+}
+
+func TestStep_EI_DelayedEnable(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xFB) // EI
+	mem.WriteByte(0x0001, 0x00) // NOP (the instruction "protected" by the delay)
+	mem.WriteByte(0x0002, 0x00) // NOP
+
+	cpu := NewCPU(&mem)
+
+	cpu.Step() // execute EI
+	if cpu.IME {
+		t.Fatal("IME should still be false right after EI executes")
+	}
+
+	cpu.Step() // execute the NOP immediately after EI
+	if cpu.IME {
+		t.Fatal("IME should still be false during the instruction immediately following EI")
+	}
+
+	cpu.Step() // execute the NOP after that
+	if !cpu.IME {
+		t.Fatal("IME should be true starting from the second instruction after EI")
+	}
+}
+
+func TestStep_DI_CancelsPendingEI(t *testing.T) {
+	var mem flatMemory
+	mem.WriteByte(0x0000, 0xFB) // EI
+	mem.WriteByte(0x0001, 0xF3) // DI, before EI's delay resolves
+	mem.WriteByte(0x0002, 0x00) // NOP
+
+	cpu := NewCPU(&mem)
+
+	cpu.Step() // EI
+	cpu.Step() // DI cancels the pending enable
+	cpu.Step() // NOP
+
+	if cpu.IME {
+		t.Fatal("IME should remain false — DI should cancel EI's pending enable")
+	}
+}
