@@ -174,6 +174,30 @@ func (c *CPU) Step() int {
 		c.Reg.H = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x27: // DAA
+		a := c.Reg.A
+		if !c.Reg.Flag(FlagN) {
+			// Last operation was addition.
+			if c.Reg.Flag(FlagC) || a > 0x99 {
+				a += 0x60
+				c.Reg.SetFlag(FlagC, true)
+			}
+			if c.Reg.Flag(FlagH) || a&0x0F > 0x09 {
+				a += 0x06
+			}
+		} else {
+			// Last operation was subtraction.
+			if c.Reg.Flag(FlagC) {
+				a -= 0x60
+			}
+			if c.Reg.Flag(FlagH) {
+				a -= 0x06
+			}
+		}
+		c.Reg.A = a
+		c.Reg.SetFlag(FlagZ, a == 0)
+		c.Reg.SetFlag(FlagH, false)
+		return 4
 	case 0x28: // JR Z,r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++

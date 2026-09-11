@@ -2510,3 +2510,70 @@ func TestStep_CPL_SCF_CCF(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_DAA(t *testing.T) {
+	tests := []struct {
+		name    string
+		a       uint8
+		n, h, c bool
+		wantA   uint8
+		wantC   bool
+	}{
+		{
+			name: "after ADD: 0x09 + 0x01 = 0x0A binary -> correct to 0x10 BCD",
+			a:    0x0A, n: false, h: false, c: false,
+			wantA: 0x10, wantC: false,
+		},
+		{
+			name: "after ADD: 0x45 + 0x38 = 0x7D binary -> correct to 0x83 BCD",
+			a:    0x7D, n: false, h: false, c: false,
+			wantA: 0x83, wantC: false,
+		},
+		{
+			name: "after ADD with carry set from the add itself",
+			a:    0x00, n: false, h: false, c: true,
+			wantA: 0x60, wantC: true,
+		},
+		{
+			name: "after SUB: no correction needed when both flags clear",
+			a:    0x42, n: true, h: false, c: false,
+			wantA: 0x42, wantC: false,
+		},
+		{
+			name: "after SUB with half-borrow",
+			a:    0x0A, n: true, h: true, c: false,
+			wantA: 0x04, wantC: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, 0x27) // DAA
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			cpu.Reg.SetFlag(FlagN, tt.n)
+			cpu.Reg.SetFlag(FlagH, tt.h)
+			cpu.Reg.SetFlag(FlagC, tt.c)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+			if cpu.Reg.Flag(FlagH) {
+				t.Fatal("H should always be cleared after DAA")
+			}
+			if want := tt.wantA == 0; cpu.Reg.Flag(FlagZ) != want {
+				t.Fatalf("Z = %v, want %v", cpu.Reg.Flag(FlagZ), want)
+			}
+		})
+	}
+}
