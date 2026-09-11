@@ -99,6 +99,14 @@ func (c *CPU) Step() int {
 		c.Reg.E = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x20: // JR NZ,r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		if !c.Reg.Flag(FlagZ) {
+			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
+			return 12
+		}
+		return 8
 	case 0x21: // LD HL,d16
 		c.Reg.SetHL(c.read16Immediate())
 		return 12
@@ -119,6 +127,14 @@ func (c *CPU) Step() int {
 		c.Reg.H = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x28: // JR Z,r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		if c.Reg.Flag(FlagZ) {
+			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
+			return 12
+		}
+		return 8
 	case 0x2A: // LD A,(HL+)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() + 1)
@@ -135,6 +151,14 @@ func (c *CPU) Step() int {
 	case 0x2E: // LD L,d8
 		c.Reg.L = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
+		return 8
+	case 0x30: // JR NC,r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		if !c.Reg.Flag(FlagC) {
+			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
+			return 12
+		}
 		return 8
 	case 0x31: // LD SP,d16
 		c.Reg.SP = c.read16Immediate()
@@ -159,6 +183,14 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.Bus.WriteByte(c.Reg.HL(), val)
 		return 12
+	case 0x38: // JR C,r8
+		offset := int8(c.Bus.ReadByte(c.Reg.PC))
+		c.Reg.PC++
+		if c.Reg.Flag(FlagC) {
+			c.Reg.PC = uint16(int16(c.Reg.PC) + int16(offset))
+			return 12
+		}
+		return 8
 	case 0x3A: // LD A,(HL-)
 		c.Reg.A = c.Bus.ReadByte(c.Reg.HL())
 		c.Reg.SetHL(c.Reg.HL() - 1)
@@ -505,6 +537,13 @@ func (c *CPU) Step() int {
 	case 0xBF: // CP A,A
 		c.cp8(c.Reg.A)
 		return 4
+	case 0xC2: // JP NZ,a16
+		addr := c.read16Immediate()
+		if !c.Reg.Flag(FlagZ) {
+			c.Reg.PC = addr
+			return 16
+		}
+		return 12
 	case 0xC3: // JP a16
 		c.Reg.PC = c.read16Immediate()
 		return 16
@@ -513,16 +552,37 @@ func (c *CPU) Step() int {
 		c.Reg.PC++
 		c.add8(val)
 		return 8
+	case 0xCA: // JP Z,a16
+		addr := c.read16Immediate()
+		if c.Reg.Flag(FlagZ) {
+			c.Reg.PC = addr
+			return 16
+		}
+		return 12
 	case 0xCE: // ADC A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.adc8(val)
 		return 8
+	case 0xD2: // JP NC,a16
+		addr := c.read16Immediate()
+		if !c.Reg.Flag(FlagC) {
+			c.Reg.PC = addr
+			return 16
+		}
+		return 12
 	case 0xD6: // SUB A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		c.sub8(val)
 		return 8
+	case 0xDA: // JP C,a16
+		addr := c.read16Immediate()
+		if c.Reg.Flag(FlagC) {
+			c.Reg.PC = addr
+			return 16
+		}
+		return 12
 	case 0xDE: // SBC A,d8
 		val := c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++

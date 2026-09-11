@@ -1902,3 +1902,101 @@ func TestStep_JR(t *testing.T) {
 		}
 	})
 }
+
+func TestStep_JP_cc(t *testing.T) {
+	tests := []struct {
+		name      string
+		opcode    uint8
+		flag      uint8
+		flagValue bool
+		wantTaken bool
+	}{
+		{"JP NZ,a16 taken (Z clear)", 0xC2, FlagZ, false, true},
+		{"JP NZ,a16 not taken (Z set)", 0xC2, FlagZ, true, false},
+		{"JP Z,a16 taken (Z set)", 0xCA, FlagZ, true, true},
+		{"JP Z,a16 not taken (Z clear)", 0xCA, FlagZ, false, false},
+		{"JP NC,a16 taken (C clear)", 0xD2, FlagC, false, true},
+		{"JP NC,a16 not taken (C set)", 0xD2, FlagC, true, false},
+		{"JP C,a16 taken (C set)", 0xDA, FlagC, true, true},
+		{"JP C,a16 not taken (C clear)", 0xDA, FlagC, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+			mem.WriteByte(0x0001, 0x00)
+			mem.WriteByte(0x0002, 0x90) // -> 0x9000
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.SetFlag(tt.flag, tt.flagValue)
+
+			cycles := cpu.Step()
+
+			if tt.wantTaken {
+				if cycles != 16 {
+					t.Fatalf("Step() returned %d cycles, want 16", cycles)
+				}
+				if cpu.Reg.PC != 0x9000 {
+					t.Fatalf("PC = 0x%04X, want 0x9000 (branch taken)", cpu.Reg.PC)
+				}
+			} else {
+				if cycles != 12 {
+					t.Fatalf("Step() returned %d cycles, want 12", cycles)
+				}
+				if cpu.Reg.PC != 0x0003 {
+					t.Fatalf("PC = 0x%04X, want 0x0003 (fell through)", cpu.Reg.PC)
+				}
+			}
+		})
+	}
+}
+
+func TestStep_JR_cc(t *testing.T) {
+	tests := []struct {
+		name      string
+		opcode    uint8
+		flag      uint8
+		flagValue bool
+		wantTaken bool
+	}{
+		{"JR NZ,r8 taken (Z clear)", 0x20, FlagZ, false, true},
+		{"JR NZ,r8 not taken (Z set)", 0x20, FlagZ, true, false},
+		{"JR Z,r8 taken (Z set)", 0x28, FlagZ, true, true},
+		{"JR Z,r8 not taken (Z clear)", 0x28, FlagZ, false, false},
+		{"JR NC,r8 taken (C clear)", 0x30, FlagC, false, true},
+		{"JR NC,r8 not taken (C set)", 0x30, FlagC, true, false},
+		{"JR C,r8 taken (C set)", 0x38, FlagC, true, true},
+		{"JR C,r8 not taken (C clear)", 0x38, FlagC, false, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0100, tt.opcode)
+			mem.WriteByte(0x0101, 0x05) // +5
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.PC = 0x0100
+			cpu.Reg.SetFlag(tt.flag, tt.flagValue)
+
+			cycles := cpu.Step()
+
+			if tt.wantTaken {
+				if cycles != 12 {
+					t.Fatalf("Step() returned %d cycles, want 12", cycles)
+				}
+				if cpu.Reg.PC != 0x0107 {
+					t.Fatalf("PC = 0x%04X, want 0x0107 (branch taken)", cpu.Reg.PC)
+				}
+			} else {
+				if cycles != 8 {
+					t.Fatalf("Step() returned %d cycles, want 8", cycles)
+				}
+				if cpu.Reg.PC != 0x0102 {
+					t.Fatalf("PC = 0x%04X, want 0x0102 (fell through)", cpu.Reg.PC)
+				}
+			}
+		})
+	}
+}
