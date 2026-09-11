@@ -2396,3 +2396,50 @@ func TestStep_ADD_SP_r8(t *testing.T) {
 		})
 	}
 }
+
+func TestStep_RotateA(t *testing.T) {
+	tests := []struct {
+		name        string
+		opcode      uint8
+		a           uint8
+		carryBefore bool
+		wantA       uint8
+		wantC       bool
+	}{
+		{"RLCA wraps bit 7 to bit 0 and carry", 0x07, 0x80, false, 0x01, true},
+		{"RLCA no wrap", 0x07, 0x01, false, 0x02, false},
+		{"RRCA wraps bit 0 to bit 7 and carry", 0x0F, 0x01, false, 0x80, true},
+		{"RLA shifts old carry into bit 0", 0x17, 0x80, true, 0x01, true},
+		{"RLA with no carry in", 0x17, 0x80, false, 0x00, true},
+		{"RRA shifts old carry into bit 7", 0x1F, 0x01, true, 0x80, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mem flatMemory
+			mem.WriteByte(0x0000, tt.opcode)
+
+			cpu := NewCPU(&mem)
+			cpu.Reg.A = tt.a
+			cpu.Reg.SetFlag(FlagC, tt.carryBefore)
+
+			cycles := cpu.Step()
+
+			if cycles != 4 {
+				t.Fatalf("Step() returned %d cycles, want 4", cycles)
+			}
+			if cpu.Reg.A != tt.wantA {
+				t.Fatalf("A = 0x%02X, want 0x%02X", cpu.Reg.A, tt.wantA)
+			}
+			if got := cpu.Reg.Flag(FlagC); got != tt.wantC {
+				t.Fatalf("C = %v, want %v", got, tt.wantC)
+			}
+			if cpu.Reg.Flag(FlagZ) {
+				t.Fatal("Z should always be cleared for RLCA/RRCA/RLA/RRA, even if A is zero")
+			}
+			if cpu.Reg.Flag(FlagN) || cpu.Reg.Flag(FlagH) {
+				t.Fatal("N and H should always be cleared")
+			}
+		})
+	}
+}

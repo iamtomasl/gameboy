@@ -42,6 +42,14 @@ func (c *CPU) Step() int {
 		c.Reg.B = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x07: // RLCA
+		carryOut := c.Reg.A>>7 == 1
+		c.Reg.A = c.Reg.A<<1 | c.Reg.A>>7
+		c.Reg.SetFlag(FlagZ, false)
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, carryOut)
+		return 4
 	case 0x08: // LD (a16), SP
 		addr := c.read16Immediate()
 		c.Bus.WriteByte(addr, uint8(c.Reg.SP))
@@ -65,6 +73,14 @@ func (c *CPU) Step() int {
 		c.Reg.C = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x0F: // RRCA
+		carryOut := c.Reg.A&1 == 1
+		c.Reg.A = c.Reg.A>>1 | c.Reg.A<<7
+		c.Reg.SetFlag(FlagZ, false)
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, carryOut)
+		return 4
 	case 0x11: // LD DE,d16
 		c.Reg.SetDE(c.read16Immediate())
 		return 12
@@ -83,6 +99,18 @@ func (c *CPU) Step() int {
 		c.Reg.D = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x17: // RLA
+		carryOut := c.Reg.A>>7 == 1
+		var carryIn uint8
+		if c.Reg.Flag(FlagC) {
+			carryIn = 1
+		}
+		c.Reg.A = c.Reg.A<<1 | carryIn
+		c.Reg.SetFlag(FlagZ, false)
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, carryOut)
+		return 4
 	case 0x18: // JR r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
@@ -106,6 +134,18 @@ func (c *CPU) Step() int {
 		c.Reg.E = c.Bus.ReadByte(c.Reg.PC)
 		c.Reg.PC++
 		return 8
+	case 0x1F: // RCA
+		carryOut := c.Reg.A&1 == 1
+		var carryIn uint8
+		if c.Reg.Flag(FlagC) {
+			carryIn = 1
+		}
+		c.Reg.A = c.Reg.A>>1 | carryIn<<7
+		c.Reg.SetFlag(FlagZ, false)
+		c.Reg.SetFlag(FlagN, false)
+		c.Reg.SetFlag(FlagH, false)
+		c.Reg.SetFlag(FlagC, carryOut)
+		return 4
 	case 0x20: // JR NZ,r8
 		offset := int8(c.Bus.ReadByte(c.Reg.PC))
 		c.Reg.PC++
